@@ -29,6 +29,7 @@ function sameCell(a: Cell, b: Cell): boolean {
 
 export class GameScene extends Phaser.Scene {
   private snake: Cell[] = [];
+  private previousSnake: Cell[] = [];
   private direction: Direction = DIRECTIONS.ArrowRight;
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
@@ -53,6 +54,7 @@ export class GameScene extends Phaser.Scene {
       x: startX - index,
       y: startY,
     }));
+    this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.direction = DIRECTIONS.ArrowRight;
     this.turnQueue = [];
     this.apple = null;
@@ -89,9 +91,13 @@ export class GameScene extends Phaser.Scene {
 
     // A hidden tab or slow frame must not move the snake several cells at once.
     this.timeSinceStep += Math.min(delta, SNAKE_SETTINGS.stepMs);
-    if (this.timeSinceStep < SNAKE_SETTINGS.stepMs) return;
-    this.timeSinceStep -= SNAKE_SETTINGS.stepMs;
-    this.step();
+    if (this.timeSinceStep >= SNAKE_SETTINGS.stepMs) {
+      this.timeSinceStep -= SNAKE_SETTINGS.stepMs;
+      this.step();
+    }
+    if (this.status === 'playing') {
+      this.drawPieces(this.timeSinceStep / SNAKE_SETTINGS.stepMs);
+    }
   }
 
   private onKeyDown(event: KeyboardEvent): void {
@@ -108,7 +114,8 @@ export class GameScene extends Phaser.Scene {
       this.status = 'playing';
       this.instructionText.setText('WASD / стрелки');
       this.spawnApple();
-      this.drawPieces();
+      this.step();
+      this.drawPieces(0);
       return;
     }
     if (this.status !== 'playing') return;
@@ -136,6 +143,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
     if (ateApple) {
       this.applesCollected += 1;
@@ -151,7 +159,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.apple === null) this.spawnApple();
-    this.drawPieces();
   }
 
   private isInsideBoard(cell: Cell): boolean {
@@ -196,14 +203,17 @@ export class GameScene extends Phaser.Scene {
     board.lineStyle(3, 0x64748b).strokeRect(boardX, boardY, columns * cellSize, rows * cellSize);
   }
 
-  private drawPieces(): void {
+  private drawPieces(progress = 1): void {
     const { boardX, boardY, cellSize } = SNAKE_SETTINGS;
     this.snakeGraphics.clear();
     this.snake.forEach((segment, index) => {
+      const previous = this.previousSnake[index] ?? segment;
+      const x = previous.x + (segment.x - previous.x) * progress;
+      const y = previous.y + (segment.y - previous.y) * progress;
       this.snakeGraphics.fillStyle(index === 0 ? 0x5eead4 : 0x0d9488);
       this.snakeGraphics.fillRoundedRect(
-        boardX + segment.x * cellSize + 3,
-        boardY + segment.y * cellSize + 3,
+        boardX + x * cellSize + 3,
+        boardY + y * cellSize + 3,
         cellSize - 6,
         cellSize - 6,
         7,
