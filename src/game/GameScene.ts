@@ -1,108 +1,250 @@
 import Phaser from 'phaser';
+import { SNAKE_SETTINGS } from '../settings/snake';
 
-const PLAYER_SPEED = 260;
+type Cell = { x: number; y: number };
+type Direction = Cell;
+type GameStatus = 'ready' | 'playing' | 'won' | 'lost';
 
-/**
- * Минимальная рабочая сцена курса.
- *
- * Здесь намеренно почти нет "игры": квадрат двигается, круг можно собирать,
- * растёт счёт. Задача студента — превратить этот каркас в собственную игру.
- */
+const CARDINAL_DIRECTIONS: Direction[] = [
+  { x: 0, y: -1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+  { x: 1, y: 0 },
+];
+
+const DIRECTIONS: Record<string, Direction> = {
+  ArrowUp: CARDINAL_DIRECTIONS[0],
+  ArrowDown: CARDINAL_DIRECTIONS[1],
+  ArrowLeft: CARDINAL_DIRECTIONS[2],
+  ArrowRight: CARDINAL_DIRECTIONS[3],
+  KeyW: CARDINAL_DIRECTIONS[0],
+  KeyS: CARDINAL_DIRECTIONS[1],
+  KeyA: CARDINAL_DIRECTIONS[2],
+  KeyD: CARDINAL_DIRECTIONS[3],
+};
+
+function sameCell(a: Cell, b: Cell): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
 export class GameScene extends Phaser.Scene {
-  private player!: Phaser.GameObjects.Rectangle;
-  private target!: Phaser.GameObjects.Arc;
-  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private wasd!: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
+  private snake: Cell[] = [];
+  private direction: Direction = DIRECTIONS.ArrowRight;
+  private turnQueue: Direction[] = [];
+  private apple: Cell | null = null;
+  private status: GameStatus = 'ready';
+  private applesCollected = 0;
+  private timeSinceStep = 0;
+  private snakeGraphics!: Phaser.GameObjects.Graphics;
+  private appleGraphics!: Phaser.GameObjects.Graphics;
   private scoreText!: Phaser.GameObjects.Text;
-  private score = 0;
+  private instructionText!: Phaser.GameObjects.Text;
 
   constructor() {
     super('GameScene');
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { columns, rows, startingLength } = SNAKE_SETTINGS;
+    const startX = Math.floor(columns / 3);
+    const startY = Math.floor(rows / 2);
 
-    this.add
-      .text(width / 2, 28, 'GAME DEV STARTER', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '28px',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5, 0);
+    this.snake = Array.from({ length: startingLength }, (_, index) => ({
+      x: startX - index,
+      y: startY,
+    }));
+    this.direction = DIRECTIONS.ArrowRight;
+    this.turnQueue = [];
+    this.apple = null;
+    this.status = 'ready';
+    this.applesCollected = 0;
+    this.timeSinceStep = 0;
 
-    this.add
-      .text(width / 2, 68, 'Стрелки / WASD — движение. Остальное придумай сам.', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '18px',
-        color: '#cbd5e1',
-      })
-      .setOrigin(0.5, 0);
-
-    this.player = this.add.rectangle(width / 2, height / 2, 42, 42, 0x38bdf8);
-    this.target = this.add.circle(width * 0.72, height * 0.52, 18, 0xfacc15);
-
-    this.scoreText = this.add.text(24, height - 48, 'Score: 0', {
+    this.drawBoard();
+    this.snakeGraphics = this.add.graphics();
+    this.appleGraphics = this.add.graphics();
+    this.scoreText = this.add.text(32, 26, '', {
       fontFamily: 'system-ui, sans-serif',
-      fontSize: '22px',
-      color: '#ffffff',
+      fontSize: '24px',
+      color: '#f8fafc',
     });
+    this.instructionText = this.add.text(928, 31, 'Нажмите WASD / стрелку, чтобы начать', {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '18px',
+      color: '#94a3b8',
+    }).setOrigin(1, 0);
+    this.updateScore();
+    this.drawPieces();
 
-    if (!this.input.keyboard) {
-      throw new Error('Keyboard input is unavailable.');
-    }
-
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.wasd = this.input.keyboard.addKeys({
-      up: Phaser.Input.Keyboard.KeyCodes.W,
-      down: Phaser.Input.Keyboard.KeyCodes.S,
-      left: Phaser.Input.Keyboard.KeyCodes.A,
-      right: Phaser.Input.Keyboard.KeyCodes.D,
-    }) as Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
+    const keyboard = this.input.keyboard;
+    if (!keyboard) throw new Error('Keyboard input is unavailable.');
+    keyboard.on('keydown', this.onKeyDown, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      keyboard.off('keydown', this.onKeyDown, this);
+    });
   }
 
   update(_time: number, delta: number): void {
-    const seconds = delta / 1000;
-    let dx = 0;
-    let dy = 0;
+    if (this.status !== 'playing') return;
 
-    if (this.cursors.left.isDown || this.wasd.left.isDown) dx -= 1;
-    if (this.cursors.right.isDown || this.wasd.right.isDown) dx += 1;
-    if (this.cursors.up.isDown || this.wasd.up.isDown) dy -= 1;
-    if (this.cursors.down.isDown || this.wasd.down.isDown) dy += 1;
+    // A hidden tab or slow frame must not move the snake several cells at once.
+    this.timeSinceStep += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    if (this.timeSinceStep < SNAKE_SETTINGS.stepMs) return;
+    this.timeSinceStep -= SNAKE_SETTINGS.stepMs;
+    this.step();
+  }
 
-    if (dx !== 0 || dy !== 0) {
-      const length = Math.hypot(dx, dy);
-      this.player.x += (dx / length) * PLAYER_SPEED * seconds;
-      this.player.y += (dy / length) * PLAYER_SPEED * seconds;
+  private onKeyDown(event: KeyboardEvent): void {
+    const next = DIRECTIONS[event.code];
+    if (!next) return;
+    event.preventDefault();
+    if (this.status === 'ready') {
+      const head = this.snake[0];
+      this.direction = next;
+      this.snake = Array.from({ length: SNAKE_SETTINGS.startingLength }, (_, index) => ({
+        x: head.x - next.x * index,
+        y: head.y - next.y * index,
+      }));
+      this.status = 'playing';
+      this.instructionText.setText('WASD / стрелки');
+      this.spawnApple();
+      this.drawPieces();
+      return;
+    }
+    if (this.status !== 'playing') return;
+
+    const lastDirection = this.turnQueue.at(-1) ?? this.direction;
+    if (this.turnQueue.length === 2 || sameCell(next, lastDirection)) return;
+    if (next.x === -lastDirection.x && next.y === -lastDirection.y) return;
+    this.turnQueue.push(next);
+  }
+
+  private step(): void {
+    this.direction = this.turnQueue.shift() ?? this.direction;
+
+    const head = this.snake[0];
+    const next = { x: head.x + this.direction.x, y: head.y + this.direction.y };
+    if (!this.isInsideBoard(next)) {
+      this.finish('lost', 'Вы столкнулись со стеной');
+      return;
     }
 
-    this.keepPlayerOnScreen();
-    this.checkTarget();
+    const ateApple = this.apple !== null && sameCell(next, this.apple);
+    const occupied = ateApple ? this.snake : this.snake.slice(0, -1);
+    if (occupied.some((segment) => sameCell(segment, next))) {
+      this.finish('lost', 'Вы столкнулись с хвостом');
+      return;
+    }
+
+    this.snake.unshift(next);
+    if (ateApple) {
+      this.applesCollected += 1;
+      this.apple = null;
+      this.updateScore();
+      if (this.applesCollected === SNAKE_SETTINGS.applesToWin) {
+        this.drawPieces();
+        this.finish('won', 'Все яблоки собраны');
+        return;
+      }
+    } else {
+      this.snake.pop();
+    }
+
+    if (this.apple === null) this.spawnApple();
+    this.drawPieces();
   }
 
-  private keepPlayerOnScreen(): void {
-    const half = this.player.width / 2;
-    this.player.x = Phaser.Math.Clamp(this.player.x, half, this.scale.width - half);
-    this.player.y = Phaser.Math.Clamp(this.player.y, 110 + half, this.scale.height - half);
+  private isInsideBoard(cell: Cell): boolean {
+    return cell.x >= 0 && cell.x < SNAKE_SETTINGS.columns
+      && cell.y >= 0 && cell.y < SNAKE_SETTINGS.rows;
   }
 
-  private checkTarget(): void {
-    const distance = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
-      this.target.x,
-      this.target.y,
-    );
+  private spawnApple(): void {
+    const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
+    const reachable: Cell[] = [];
+    const visited = new Set<string>(occupied);
+    const queue: Cell[] = [this.snake[0]];
 
-    if (distance > 42) return;
+    for (let index = 0; index < queue.length; index += 1) {
+      const cell = queue[index];
+      for (const direction of CARDINAL_DIRECTIONS) {
+        const next = { x: cell.x + direction.x, y: cell.y + direction.y };
+        const key = `${next.x},${next.y}`;
+        if (!this.isInsideBoard(next) || visited.has(key)) continue;
+        visited.add(key);
+        reachable.push(next);
+        queue.push(next);
+      }
+    }
 
-    this.score += 1;
-    this.scoreText.setText(`Score: ${this.score}`);
+    if (reachable.length > 0) {
+      this.apple = reachable[Phaser.Math.Between(0, reachable.length - 1)];
+    }
+  }
 
-    this.target.setPosition(
-      Phaser.Math.Between(60, this.scale.width - 60),
-      Phaser.Math.Between(140, this.scale.height - 80),
-    );
+  private drawBoard(): void {
+    const { boardX, boardY, cellSize, columns, rows } = SNAKE_SETTINGS;
+    const board = this.add.graphics();
+    board.fillStyle(0x172033).fillRect(boardX, boardY, columns * cellSize, rows * cellSize);
+    board.lineStyle(1, 0x324155, 0.45);
+    for (let x = 1; x < columns; x += 1) {
+      board.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + rows * cellSize);
+    }
+    for (let y = 1; y < rows; y += 1) {
+      board.lineBetween(boardX, boardY + y * cellSize, boardX + columns * cellSize, boardY + y * cellSize);
+    }
+    board.lineStyle(3, 0x64748b).strokeRect(boardX, boardY, columns * cellSize, rows * cellSize);
+  }
+
+  private drawPieces(): void {
+    const { boardX, boardY, cellSize } = SNAKE_SETTINGS;
+    this.snakeGraphics.clear();
+    this.snake.forEach((segment, index) => {
+      this.snakeGraphics.fillStyle(index === 0 ? 0x5eead4 : 0x0d9488);
+      this.snakeGraphics.fillRoundedRect(
+        boardX + segment.x * cellSize + 3,
+        boardY + segment.y * cellSize + 3,
+        cellSize - 6,
+        cellSize - 6,
+        7,
+      );
+    });
+
+    this.appleGraphics.clear();
+    if (this.apple) {
+      const x = boardX + (this.apple.x + 0.5) * cellSize;
+      const y = boardY + (this.apple.y + 0.5) * cellSize;
+      this.appleGraphics.fillStyle(0xef4444).fillCircle(x, y + 2, cellSize * 0.34);
+      this.appleGraphics.fillStyle(0x84cc16).fillEllipse(x + 5, y - 10, 12, 6);
+    }
+  }
+
+  private updateScore(): void {
+    this.scoreText.setText(`Яблоки: ${this.applesCollected} / ${SNAKE_SETTINGS.applesToWin}`);
+  }
+
+  private finish(status: 'won' | 'lost', reason: string): void {
+    this.status = status;
+    const { width, height } = this.scale;
+    this.add.rectangle(width / 2, height / 2, width, height, 0x07111f, 0.82);
+    this.add.text(width / 2, height / 2 - 98, status === 'won' ? 'Уровень пройден' : 'Попытка окончена', {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '42px',
+      color: '#f8fafc',
+    }).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 - 24, `${reason} · Яблоки: ${this.applesCollected}`, {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '22px',
+      color: '#cbd5e1',
+    }).setOrigin(0.5);
+
+    const restart = this.add.rectangle(width / 2, height / 2 + 64, 240, 58, 0x0d9488)
+      .setInteractive({ useHandCursor: true });
+    this.add.text(width / 2, height / 2 + 64, 'Сыграть снова', {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '22px',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+    restart.on('pointerdown', () => this.scene.restart());
   }
 }
