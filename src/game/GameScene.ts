@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
+import snakeBodyUrl from '../characters/snake-body.png';
+import snakeTailUrl from '../characters/snake-tail.png';
 import appleUrl from './apple.png';
 
 type Cell = { x: number; y: number };
@@ -55,6 +57,8 @@ export class GameScene extends Phaser.Scene {
   private glowGraphics!: Phaser.GameObjects.Graphics;
   private snakeGraphics!: Phaser.GameObjects.Graphics;
   private headSprite!: Phaser.GameObjects.Image;
+  private bodySprites: Phaser.GameObjects.Image[] = [];
+  private tailSprite!: Phaser.GameObjects.Image;
   private appleSprite!: Phaser.GameObjects.Image;
 
   constructor(private readonly callbacks: GameSceneCallbacks) {
@@ -63,6 +67,8 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
+    if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
+    if (!this.textures.exists('snake-tail')) this.load.image('snake-tail', snakeTailUrl);
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
   }
 
@@ -88,8 +94,10 @@ export class GameScene extends Phaser.Scene {
     this.drawBoard();
     this.glowGraphics = this.add.graphics();
     this.snakeGraphics = this.add.graphics();
-    this.appleSprite = this.add.image(0, 0, 'apple');
-    this.headSprite = this.add.image(0, 0, 'snake-head');
+    this.bodySprites = [];
+    this.tailSprite = this.add.image(0, 0, 'snake-tail').setDepth(2);
+    this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
+    this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.updateSpriteSizes();
     this.drawPieces();
     this.callbacks.onScoreChange(0);
@@ -237,6 +245,10 @@ export class GameScene extends Phaser.Scene {
 
   private updateSpriteSizes(): void {
     this.headSprite.setDisplaySize(this.layout.cellSize * 1.45, this.layout.cellSize * 1.45);
+    this.bodySprites.forEach((sprite) => sprite.setDisplaySize(
+      this.layout.cellSize * 1.2, this.layout.cellSize * 1.3,
+    ));
+    this.tailSprite.setDisplaySize(this.layout.cellSize * 1.35, this.layout.cellSize * 1.2);
     this.appleSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2);
   }
 
@@ -272,40 +284,45 @@ export class GameScene extends Phaser.Scene {
     const { x: boardX, y: boardY, cellSize } = this.layout;
     this.snakeGraphics.clear();
     this.glowGraphics.clear();
-    this.snake.forEach((segment, index) => {
+    const positions = this.snake.map((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
       const y = previous.y + (segment.y - previous.y) * progress;
-      if (index === 0) {
-        this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(
-          boardX + (x + 0.5) * cellSize,
-          boardY + (y + 0.5) * cellSize,
-          cellSize * 0.65,
-        );
-        this.headSprite.setPosition(
-          boardX + (x + 0.5) * cellSize,
-          boardY + (y + 0.5) * cellSize,
-        );
-        this.headSprite.setRotation(Math.atan2(this.direction.y, this.direction.x));
-        return;
-      }
-      this.snakeGraphics.fillStyle(0x062b2a);
-      this.snakeGraphics.fillRoundedRect(
-        boardX + (x + 0.06) * cellSize,
-        boardY + (y + 0.06) * cellSize,
-        cellSize * 0.88,
-        cellSize * 0.88,
-        cellSize * 0.24,
-      );
-      this.snakeGraphics.fillStyle(0x20bd86);
-      this.snakeGraphics.fillRoundedRect(
-        boardX + (x + 0.14) * cellSize,
-        boardY + (y + 0.14) * cellSize,
-        cellSize * 0.72,
-        cellSize * 0.72,
-        cellSize * 0.2,
-      );
+      return {
+        x: boardX + (x + 0.5) * cellSize,
+        y: boardY + (y + 0.5) * cellSize,
+      };
     });
+
+    for (let index = 0; index < positions.length - 1; index += 1) {
+      const from = positions[index];
+      const to = positions[index + 1];
+      this.snakeGraphics.lineStyle(cellSize * 0.78, 0x063b35).lineBetween(from.x, from.y, to.x, to.y);
+      this.snakeGraphics.lineStyle(cellSize * 0.62, 0x0b9f72).lineBetween(from.x, from.y, to.x, to.y);
+    }
+
+    while (this.bodySprites.length < this.snake.length - 2) {
+      const sprite = this.add.image(0, 0, 'snake-body').setDisplaySize(cellSize * 1.2, cellSize * 1.3);
+      sprite.setDepth(2);
+      this.bodySprites.push(sprite);
+    }
+    for (let index = 1; index < positions.length - 1; index += 1) {
+      const sprite = this.bodySprites[index - 1];
+      const towardHead = positions[index - 1];
+      const towardTail = positions[index + 1];
+      sprite.setPosition(positions[index].x, positions[index].y);
+      sprite.setRotation(Math.atan2(towardHead.y - towardTail.y, towardHead.x - towardTail.x));
+    }
+
+    const head = positions[0];
+    this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
+    this.headSprite.setPosition(head.x, head.y);
+    this.headSprite.setRotation(Math.atan2(this.direction.y, this.direction.x));
+
+    const tail = positions.at(-1)!;
+    const beforeTail = positions[positions.length - 2];
+    this.tailSprite.setPosition(tail.x, tail.y);
+    this.tailSprite.setRotation(Math.atan2(tail.y - beforeTail.y, tail.x - beforeTail.x));
 
     this.appleSprite.setVisible(this.apple !== null);
     if (this.apple) {

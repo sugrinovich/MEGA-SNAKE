@@ -39,6 +39,7 @@ export function createMenu(scene: GameScene): MenuController {
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
   element<HTMLImageElement>('snake-preview').src = snakeHeadUrl;
+  element<HTMLImageElement>('brand-snake').src = snakeHeadUrl;
   element<HTMLImageElement>('apple-preview').src = appleUrl;
   element<HTMLImageElement>('hud-apple').src = appleUrl;
 
