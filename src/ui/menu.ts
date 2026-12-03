@@ -1,8 +1,9 @@
-import type { GameScene } from '../game/GameScene';
+import type { GameResult, GameScene } from '../game/GameScene';
+import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
 
-type Screen = 'main' | 'lobby' | 'settings' | 'game' | 'exit';
+type Screen = 'main' | 'lobby' | 'settings' | 'game' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -11,20 +12,35 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-export function createMenu(scene: GameScene): { isPlaying: () => boolean } {
+export type MenuController = {
+  isPlaying: () => boolean;
+  setScore: (score: number) => void;
+  setReady: (ready: boolean) => void;
+  showResult: (result: GameResult) => void;
+};
+
+export function createMenu(scene: GameScene): MenuController {
   const overlay = element<HTMLDivElement>('menu');
+  const hud = element<HTMLDivElement>('game-hud');
   const pauseButton = element<HTMLButtonElement>('pause-button');
   const screens = {
     main: element<HTMLElement>('main-menu'),
     lobby: element<HTMLElement>('lobby-menu'),
     settings: element<HTMLElement>('settings-menu'),
     exit: element<HTMLElement>('exit-menu'),
+    result: element<HTMLElement>('result-menu'),
   };
   const continueButton = element<HTMLButtonElement>('continue-game');
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
+  const readyHint = element<HTMLDivElement>('ready-hint');
+  const scoreValue = element<HTMLElement>('score-value');
+  const resultTitle = element<HTMLElement>('result-title');
+  const resultReason = element<HTMLElement>('result-reason');
+  const resultScore = element<HTMLElement>('result-score');
   element<HTMLImageElement>('snake-preview').src = snakeHeadUrl;
   element<HTMLImageElement>('apple-preview').src = appleUrl;
+  element<HTMLImageElement>('hud-apple').src = appleUrl;
 
   let screen: Screen = 'main';
   let lobbyMode: LobbyMode = 'new';
@@ -34,11 +50,13 @@ export function createMenu(scene: GameScene): { isPlaying: () => boolean } {
 
   function render(): void {
     overlay.hidden = screen === 'game';
+    hud.hidden = screen !== 'game';
     pauseButton.hidden = screen !== 'game';
     screens.main.hidden = screen !== 'main';
     screens.lobby.hidden = screen !== 'lobby';
     screens.settings.hidden = screen !== 'settings';
     screens.exit.hidden = screen !== 'exit';
+    screens.result.hidden = screen !== 'result';
     continueButton.disabled = !canContinue();
     lobbyTitle.textContent = lobbyMode === 'new' ? 'Новая игра' : 'Продолжить';
   }
@@ -90,6 +108,16 @@ export function createMenu(scene: GameScene): { isPlaying: () => boolean } {
     screen = 'main';
     render();
   });
+  element<HTMLButtonElement>('result-restart').addEventListener('click', () => {
+    scene.restartRun();
+    hasSession = true;
+    screen = 'game';
+    render();
+  });
+  element<HTMLButtonElement>('result-main').addEventListener('click', () => {
+    screen = 'main';
+    render();
+  });
   pauseButton.addEventListener('click', pause);
   gridInput.addEventListener('change', () => scene.setGridVisible(gridInput.checked));
 
@@ -98,10 +126,25 @@ export function createMenu(scene: GameScene): { isPlaying: () => boolean } {
     event.preventDefault();
     if (screen === 'game') pause();
     else if (screen === 'settings') screen = 'lobby';
-    else if (screen === 'lobby' || screen === 'exit') screen = 'main';
+    else if (screen === 'lobby' || screen === 'exit' || screen === 'result') screen = 'main';
     render();
   });
 
   render();
-  return { isPlaying: () => screen === 'game' };
+  return {
+    isPlaying: () => screen === 'game',
+    setScore: (score) => {
+      scoreValue.textContent = `${score} / ${SNAKE_SETTINGS.applesToWin}`;
+    },
+    setReady: (ready) => {
+      readyHint.hidden = !ready;
+    },
+    showResult: ({ won, reason, apples }) => {
+      resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
+      resultReason.textContent = reason;
+      resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToWin}`;
+      screen = 'result';
+      render();
+    },
+  };
 }

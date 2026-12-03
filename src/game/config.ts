@@ -5,13 +5,12 @@ export function createGame(parent: string, scene: GameScene): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     parent,
-    width: 960,
-    height: 640,
-    backgroundColor: '#0f172a',
+    width: window.innerWidth,
+    height: window.innerHeight,
+    backgroundColor: '#071b1c',
     scene: [scene],
     scale: {
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      mode: Phaser.Scale.RESIZE,
     },
   };
 

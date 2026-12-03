@@ -3,13 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111827" />
+    <meta name="theme-color" content="#071b1c" />
     <title>Mega Snake</title>
   </head>
   <body>
     <main id="app">
       <div id="stage">
         <div id="game" aria-label="Игровое поле Mega Snake"></div>
+        <div id="game-hud" class="game-hud" hidden>
+          <div class="hud-title"><span>MEGA SNAKE</span><strong>АРЕНА 01</strong></div>
+          <div class="hud-score"><img id="hud-apple" alt="" aria-hidden="true"><span>ЯБЛОКИ</span><strong id="score-value">0 / 10</strong></div>
+          <div id="ready-hint" class="ready-hint">Нажми WASD или стрелку, чтобы начать движение</div>
+        </div>
         <button id="pause-button" class="pause-button" type="button" hidden>Меню <span>Esc</span></button>
         <div id="menu" class="menu-overlay">
           <section id="main-menu" class="menu-screen main-menu" aria-label="Главное меню">
@@ -72,6 +77,17 @@
             <h2>До встречи!</h2>
             <p>Игру можно закрыть вместе с этой вкладкой.</p>
             <button id="exit-back" class="menu-button primary" type="button">В главное меню <span>←</span></button>
+          </section>
+
+          <section id="result-menu" class="menu-screen result-menu" aria-label="Результат" hidden>
+            <div class="menu-eyebrow">АРЕНА 01 · РЕЗУЛЬТАТ</div>
+            <h2 id="result-title">Попытка окончена</h2>
+            <p id="result-reason"></p>
+            <div class="result-score"><span>СОБРАНО ЯБЛОК</span><strong id="result-score">0 / 10</strong></div>
+            <div class="result-actions">
+              <button id="result-restart" class="menu-button primary" type="button">Сыграть снова <span>↗</span></button>
+              <button id="result-main" class="menu-button quiet" type="button">В главное меню <span>←</span></button>
+            </div>
           </section>
         </div>
       </div>

@@ -6,6 +6,16 @@ import appleUrl from './apple.png';
 type Cell = { x: number; y: number };
 type Direction = Cell;
 type GameStatus = 'ready' | 'playing' | 'paused' | 'won' | 'lost';
+type BoardLayout = { x: number; y: number; cellSize: number };
+
+export type GameResult = { won: boolean; reason: string; apples: number };
+
+export type GameSceneCallbacks = {
+  isGameActive: () => boolean;
+  onScoreChange: (score: number) => void;
+  onReadyChange: (ready: boolean) => void;
+  onResult: (result: GameResult) => void;
+};
 
 const CARDINAL_DIRECTIONS: Direction[] = [
   { x: 0, y: -1 },
@@ -40,14 +50,14 @@ export class GameScene extends Phaser.Scene {
   private gridVisible = true;
   private applesCollected = 0;
   private timeSinceStep = 0;
+  private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
   private boardGraphics!: Phaser.GameObjects.Graphics;
+  private glowGraphics!: Phaser.GameObjects.Graphics;
   private snakeGraphics!: Phaser.GameObjects.Graphics;
   private headSprite!: Phaser.GameObjects.Image;
   private appleSprite!: Phaser.GameObjects.Image;
-  private scoreText!: Phaser.GameObjects.Text;
-  private instructionText!: Phaser.GameObjects.Text;
 
-  constructor(private readonly isGameActive: () => boolean) {
+  constructor(private readonly callbacks: GameSceneCallbacks) {
     super('GameScene');
   }
 
@@ -73,31 +83,25 @@ export class GameScene extends Phaser.Scene {
     this.applesCollected = 0;
     this.timeSinceStep = 0;
 
+    this.updateLayout();
     this.boardGraphics = this.add.graphics();
     this.drawBoard();
+    this.glowGraphics = this.add.graphics();
     this.snakeGraphics = this.add.graphics();
-    this.headSprite = this.add.image(0, 0, 'snake-head')
-      .setDisplaySize(SNAKE_SETTINGS.cellSize * 1.3, SNAKE_SETTINGS.cellSize * 1.3);
-    this.appleSprite = this.add.image(0, 0, 'apple')
-      .setDisplaySize(SNAKE_SETTINGS.cellSize * 0.88, SNAKE_SETTINGS.cellSize * 0.88);
-    this.scoreText = this.add.text(32, 26, '', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '24px',
-      color: '#ecfff5',
-    });
-    this.instructionText = this.add.text(928, 70, 'Нажмите WASD / стрелку, чтобы начать', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '16px',
-      color: '#a9c9b8',
-    }).setOrigin(1, 0);
-    this.updateScore();
+    this.appleSprite = this.add.image(0, 0, 'apple');
+    this.headSprite = this.add.image(0, 0, 'snake-head');
+    this.updateSpriteSizes();
     this.drawPieces();
+    this.callbacks.onScoreChange(0);
+    this.callbacks.onReadyChange(true);
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('Keyboard input is unavailable.');
     keyboard.on('keydown', this.onKeyDown, this);
+    this.scale.on('resize', this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       keyboard.off('keydown', this.onKeyDown, this);
+      this.scale.off('resize', this.onResize, this);
     });
   }
 
@@ -116,7 +120,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    if (!this.isGameActive()) return;
+    if (!this.callbacks.isGameActive()) return;
     const next = DIRECTIONS[event.code];
     if (!next) return;
     event.preventDefault();
@@ -128,7 +132,7 @@ export class GameScene extends Phaser.Scene {
         y: head.y - next.y * index,
       }));
       this.status = 'playing';
-      this.instructionText.setText('WASD / стрелки');
+      this.callbacks.onReadyChange(false);
       this.spawnApple();
       this.step();
       this.drawPieces(0);
@@ -164,7 +168,7 @@ export class GameScene extends Phaser.Scene {
     if (ateApple) {
       this.applesCollected += 1;
       this.apple = null;
-      this.updateScore();
+      this.callbacks.onScoreChange(this.applesCollected);
       if (this.applesCollected === SNAKE_SETTINGS.applesToWin) {
         this.drawPieces();
         this.finish('won', 'Все яблоки собраны');
@@ -205,31 +209,79 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private updateLayout(): void {
+    const { columns, rows, sidePadding, topPadding, bottomPadding } = SNAKE_SETTINGS;
+    const { width, height } = this.scale;
+    const side = Math.min(sidePadding, Math.floor(width * 0.04));
+    const top = Math.min(topPadding, Math.floor(height * 0.18));
+    const bottom = Math.min(bottomPadding, Math.floor(height * 0.04));
+    const cellSize = Math.max(1, Math.floor(Math.min(
+      (width - side * 2) / columns,
+      (height - top - bottom) / rows,
+    )));
+    const boardHeight = rows * cellSize;
+    this.layout = {
+      x: Math.floor((width - columns * cellSize) / 2),
+      y: Math.floor(top + (height - top - bottom - boardHeight) / 2),
+      cellSize,
+    };
+  }
+
+  private onResize(): void {
+    this.updateLayout();
+    this.updateSpriteSizes();
+    this.drawBoard();
+    this.drawPieces(this.status === 'playing' || this.status === 'paused'
+      ? this.timeSinceStep / SNAKE_SETTINGS.stepMs : 1);
+  }
+
+  private updateSpriteSizes(): void {
+    this.headSprite.setDisplaySize(this.layout.cellSize * 1.45, this.layout.cellSize * 1.45);
+    this.appleSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2);
+  }
+
   private drawBoard(): void {
-    const { boardX, boardY, cellSize, columns, rows } = SNAKE_SETTINGS;
+    const { columns, rows } = SNAKE_SETTINGS;
+    const { x: boardX, y: boardY, cellSize } = this.layout;
+    const boardWidth = columns * cellSize;
+    const boardHeight = rows * cellSize;
     const board = this.boardGraphics;
     board.clear();
-    board.fillStyle(0x102426).fillRect(boardX, boardY, columns * cellSize, rows * cellSize);
+    board.fillStyle(0x071b1c).fillRect(0, 0, this.scale.width, this.scale.height);
+    board.fillStyle(0x0c2626).fillRoundedRect(boardX - 16, boardY - 16, boardWidth + 32, boardHeight + 32, 18);
+    board.lineStyle(2, 0x4baf87, 0.45).strokeRect(boardX - 12, boardY - 12, boardWidth + 24, boardHeight + 24);
+    board.fillStyle(0x173b37).fillRect(boardX, boardY, boardWidth, boardHeight);
     if (this.gridVisible) {
-      board.lineStyle(1, 0x37635c, 0.42);
-      for (let x = 1; x < columns; x += 1) {
-        board.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + rows * cellSize);
-      }
-      for (let y = 1; y < rows; y += 1) {
-        board.lineBetween(boardX, boardY + y * cellSize, boardX + columns * cellSize, boardY + y * cellSize);
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < columns; x += 1) {
+          if ((x + y) % 2 === 0) continue;
+          board.fillStyle(0x1e4941).fillRect(boardX + x * cellSize, boardY + y * cellSize, cellSize, cellSize);
+        }
       }
     }
-    board.lineStyle(3, 0x6ee7b7).strokeRect(boardX, boardY, columns * cellSize, rows * cellSize);
+    board.lineStyle(4, 0x92f4b8).strokeRect(boardX, boardY, boardWidth, boardHeight);
+    const marker = Math.max(14, cellSize * 0.7);
+    board.lineStyle(5, 0xe4ffdc);
+    board.lineBetween(boardX, boardY, boardX + marker, boardY);
+    board.lineBetween(boardX, boardY, boardX, boardY + marker);
+    board.lineBetween(boardX + boardWidth, boardY + boardHeight, boardX + boardWidth - marker, boardY + boardHeight);
+    board.lineBetween(boardX + boardWidth, boardY + boardHeight, boardX + boardWidth, boardY + boardHeight - marker);
   }
 
   private drawPieces(progress = 1): void {
-    const { boardX, boardY, cellSize } = SNAKE_SETTINGS;
+    const { x: boardX, y: boardY, cellSize } = this.layout;
     this.snakeGraphics.clear();
+    this.glowGraphics.clear();
     this.snake.forEach((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
       const y = previous.y + (segment.y - previous.y) * progress;
       if (index === 0) {
+        this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(
+          boardX + (x + 0.5) * cellSize,
+          boardY + (y + 0.5) * cellSize,
+          cellSize * 0.65,
+        );
         this.headSprite.setPosition(
           boardX + (x + 0.5) * cellSize,
           boardY + (y + 0.5) * cellSize,
@@ -237,21 +289,31 @@ export class GameScene extends Phaser.Scene {
         this.headSprite.setRotation(Math.atan2(this.direction.y, this.direction.x));
         return;
       }
-      this.snakeGraphics.fillStyle(0x0d9488);
+      this.snakeGraphics.fillStyle(0x062b2a);
       this.snakeGraphics.fillRoundedRect(
-        boardX + x * cellSize + 3,
-        boardY + y * cellSize + 3,
-        cellSize - 6,
-        cellSize - 6,
-        7,
+        boardX + (x + 0.06) * cellSize,
+        boardY + (y + 0.06) * cellSize,
+        cellSize * 0.88,
+        cellSize * 0.88,
+        cellSize * 0.24,
+      );
+      this.snakeGraphics.fillStyle(0x20bd86);
+      this.snakeGraphics.fillRoundedRect(
+        boardX + (x + 0.14) * cellSize,
+        boardY + (y + 0.14) * cellSize,
+        cellSize * 0.72,
+        cellSize * 0.72,
+        cellSize * 0.2,
       );
     });
 
     this.appleSprite.setVisible(this.apple !== null);
-    if (this.apple) this.appleSprite.setPosition(
-      boardX + (this.apple.x + 0.5) * cellSize,
-      boardY + (this.apple.y + 0.5) * cellSize,
-    );
+    if (this.apple) {
+      const x = boardX + (this.apple.x + 0.5) * cellSize;
+      const y = boardY + (this.apple.y + 0.5) * cellSize;
+      this.glowGraphics.fillStyle(0xff795d, 0.28).fillCircle(x, y, cellSize * 0.72);
+      this.appleSprite.setPosition(x, y);
+    }
   }
 
   restartRun(): void {
@@ -277,32 +339,8 @@ export class GameScene extends Phaser.Scene {
     if (this.boardGraphics) this.drawBoard();
   }
 
-  private updateScore(): void {
-    this.scoreText.setText(`Яблоки: ${this.applesCollected} / ${SNAKE_SETTINGS.applesToWin}`);
-  }
-
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
-    const { width, height } = this.scale;
-    this.add.rectangle(width / 2, height / 2, width, height, 0x071719, 0.88);
-    this.add.text(width / 2, height / 2 - 98, status === 'won' ? 'Уровень пройден' : 'Попытка окончена', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '42px',
-      color: '#ecfff5',
-    }).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 - 24, `${reason} · Яблоки: ${this.applesCollected}`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '22px',
-      color: '#abc9bb',
-    }).setOrigin(0.5);
-
-    const restart = this.add.rectangle(width / 2, height / 2 + 64, 240, 58, 0xa9f3bc)
-      .setInteractive({ useHandCursor: true });
-    this.add.text(width / 2, height / 2 + 64, 'Сыграть снова', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '22px',
-      color: '#0b2420',
-    }).setOrigin(0.5);
-    restart.on('pointerdown', () => this.scene.restart());
+    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected });
   }
 }

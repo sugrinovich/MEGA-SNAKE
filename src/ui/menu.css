@@ -13,6 +13,76 @@ button {
   background: #071719;
 }
 
+.game-hud {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 34px;
+  padding: 24px 32px;
+  pointer-events: none;
+}
+
+.hud-title,
+.hud-score {
+  display: grid;
+  gap: 3px;
+  padding: 8px 18px;
+  border: 1px solid #3b6f5a;
+  border-radius: 12px;
+  background: #10322f;
+  box-shadow: 0 8px 24px #041b1b88;
+}
+
+.hud-title span,
+.hud-score span,
+.result-score span {
+  color: #8ee1b2;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.hud-title strong,
+.hud-score strong {
+  color: #f1ffed;
+  font-size: 23px;
+  line-height: 1.1;
+}
+
+.hud-score {
+  position: relative;
+  padding-left: 52px;
+}
+
+.hud-score img {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  transform: translateY(-50%);
+}
+
+.ready-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 31px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 14px 20px;
+  border: 1px solid #9af1b4;
+  border-radius: 12px;
+  color: #f1ffed;
+  background: #10322f;
+  font-size: 16px;
+  font-weight: 750;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 .menu-screen {
   position: absolute;
   inset: 0;
@@ -102,7 +172,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 46px 56px 34px;
+  padding: clamp(28px, 4vw, 62px) clamp(32px, 6vw, 96px);
   background:
     radial-gradient(circle at 72% 16%, #216b55 0, transparent 37%),
     radial-gradient(circle at 13% 91%, #143b39 0, transparent 39%),
@@ -131,9 +201,11 @@ button {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
   align-items: end;
   gap: 42px;
+  width: min(100%, 1300px);
+  margin: auto;
 }
 
 .brand-symbol {
@@ -151,7 +223,7 @@ button {
 
 .brand-block h1 {
   margin: 20px 0 16px;
-  font-size: clamp(56px, 8vw, 100px);
+  font-size: clamp(64px, 10vw, 148px);
   line-height: 0.87;
   letter-spacing: -0.075em;
   font-weight: 950;
@@ -183,14 +255,14 @@ button {
 
 .lobby-menu {
   display: grid;
-  grid-template-columns: 42% 58%;
+  grid-template-columns: minmax(360px, 38%) 1fr;
   background: #0b2021;
 }
 
 .skin-hub {
   display: flex;
   flex-direction: column;
-  padding: 42px 32px;
+  padding: clamp(32px, 4vw, 64px);
   background: linear-gradient(145deg, #153f37, #0d2929 70%);
   border-right: 1px solid #356458;
 }
@@ -224,6 +296,7 @@ button {
   border: 1px solid #56846f;
   border-radius: 16px;
   background: #20473c;
+  max-width: 460px;
 }
 
 .skin-art {
@@ -274,11 +347,15 @@ button {
 .lobby-content {
   display: flex;
   flex-direction: column;
-  padding: 42px 46px 34px;
+  padding: clamp(32px, 4vw, 64px);
 }
 
 .lobby-heading {
   margin-top: auto;
+}
+
+.lobby-actions {
+  max-width: 440px;
 }
 
 .arena-number {
@@ -314,7 +391,7 @@ button {
 
 .settings-menu,
 .exit-menu {
-  padding: 44px 56px;
+  padding: clamp(32px, 5vw, 72px);
   background: radial-gradient(circle at 95% 0, #205746, transparent 40%), #0b2021;
 }
 
@@ -391,8 +468,8 @@ button {
 .pause-button {
   position: absolute;
   z-index: 2;
-  top: 22px;
-  right: 24px;
+  top: 31px;
+  right: 32px;
   padding: 10px 14px;
   border: 1px solid #6ee7b7;
   border-radius: 9px;
@@ -401,6 +478,45 @@ button {
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.result-menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: clamp(32px, 8vw, 120px);
+  background: radial-gradient(circle at 75% 25%, #235b48 0, transparent 45%), #081f20;
+}
+
+.result-menu h2 {
+  max-width: 800px;
+  margin: 30px 0 12px;
+  font-size: clamp(52px, 8vw, 108px);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+
+.result-menu > p {
+  margin: 0 0 38px;
+  color: #b8d9c5;
+  font-size: clamp(18px, 2vw, 26px);
+}
+
+.result-score {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 38px;
+}
+
+.result-score strong {
+  font-size: 46px;
+}
+
+.result-actions {
+  width: min(100%, 330px);
+  display: grid;
+  gap: 10px;
 }
 
 .pause-button span {
@@ -429,12 +545,17 @@ button {
   .arena-number { font-size: 34px; }
   .lobby-heading p { font-size: 12px; margin-bottom: 16px; }
   .control-hint { padding-top: 10px; }
+  .game-hud { gap: 8px; padding: 10px; }
+  .hud-title, .hud-score { padding: 6px 9px; }
+  .hud-title span, .hud-score span { font-size: 8px; }
+  .hud-title strong, .hud-score strong { font-size: 14px; }
+  .hud-score { padding-left: 35px; }
+  .hud-score img { width: 27px; height: 27px; left: 4px; }
+  .ready-hint { font-size: 12px; }
+  .pause-button { top: 10px; right: 10px; padding: 7px; font-size: 12px; }
 }
 
 @media (max-width: 520px) {
-  body { overflow: auto; }
-  #app { min-height: 100%; height: auto; }
-  #stage { width: min(100%, 420px); height: 650px; aspect-ratio: auto; }
   .main-content { display: block; }
   .main-actions { margin-top: 25px; }
   .menu-footer { gap: 12px; }
