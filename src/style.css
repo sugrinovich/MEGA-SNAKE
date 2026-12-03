@@ -28,13 +28,18 @@ body {
   padding: 16px;
 }
 
-#game {
-  width: min(100%, 960px);
-  height: min(100%, 640px);
-  min-height: 320px;
+#stage {
+  position: relative;
+  width: min(960px, calc(100vw - 32px), calc(150vh - 48px));
+  aspect-ratio: 3 / 2;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+}
+
+#game {
+  width: 100%;
+  height: 100%;
 }
 
 canvas {

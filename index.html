@@ -8,7 +8,73 @@
   </head>
   <body>
     <main id="app">
-      <div id="game"></div>
+      <div id="stage">
+        <div id="game" aria-label="Игровое поле Mega Snake"></div>
+        <button id="pause-button" class="pause-button" type="button" hidden>Меню <span>Esc</span></button>
+        <div id="menu" class="menu-overlay">
+          <section id="main-menu" class="menu-screen main-menu" aria-label="Главное меню">
+            <div class="menu-eyebrow">АРКАДНАЯ ИГРА</div>
+            <div class="main-content">
+              <div class="brand-block">
+                <div class="brand-symbol" aria-hidden="true">S</div>
+                <h1>MEGA<br><span>SNAKE</span></h1>
+                <p>Собирай яблоки. Расти. Найди свой путь.</p>
+              </div>
+              <div class="main-actions">
+                <button id="new-game" class="menu-button primary" type="button">Новая игра <span>↗</span></button>
+                <button id="continue-game" class="menu-button" type="button">Продолжить <span>→</span></button>
+                <button id="exit-game" class="menu-button quiet" type="button">Выйти <span>×</span></button>
+              </div>
+            </div>
+            <div class="menu-footer"><span>01 / ПЕРВАЯ АРЕНА</span><span>WASD · СТРЕЛКИ</span></div>
+          </section>
+
+          <section id="lobby-menu" class="menu-screen lobby-menu" aria-label="Перед игрой" hidden>
+            <aside class="skin-hub">
+              <div class="section-label">ХАБ СКИНОВ <span>01 / 02</span></div>
+              <h2>Твой стиль</h2>
+              <p class="hub-intro">Облики этой арены</p>
+              <div class="skin-card">
+                <div class="skin-art snake-art"><img id="snake-preview" alt="Изумрудная голова змейки"></div>
+                <div class="skin-info"><span>ЗМЕЙКА</span><strong>Изумрудная</strong><small>Выбрано</small></div>
+              </div>
+              <div class="skin-card">
+                <div class="skin-art apple-art"><img id="apple-preview" alt="Рубиновое яблоко"></div>
+                <div class="skin-info"><span>ЯБЛОКО</span><strong>Рубиновое</strong><small>Выбрано</small></div>
+              </div>
+            </aside>
+            <div class="lobby-content">
+              <div class="section-label">MEGA SNAKE <span>ПЕРВАЯ АРЕНА</span></div>
+              <div class="lobby-heading">
+                <span class="arena-number">01</span>
+                <h2 id="lobby-title">Новая игра</h2>
+                <p>Собери 10 яблок и не столкнись со стеной или собственным хвостом.</p>
+              </div>
+              <div class="lobby-actions">
+                <button id="play-game" class="menu-button primary" type="button">Играть <span>↗</span></button>
+                <button id="open-settings" class="menu-button" type="button">Настройки <span>⚙</span></button>
+                <button id="back-main" class="menu-button quiet" type="button">Назад <span>←</span></button>
+              </div>
+              <div class="control-hint">Управление <strong>W A S D</strong> или <strong>↑ ← ↓ →</strong></div>
+            </div>
+          </section>
+
+          <section id="settings-menu" class="menu-screen settings-menu" aria-label="Настройки" hidden>
+            <div class="section-label">MEGA SNAKE <span>НАСТРОЙКИ</span></div>
+            <h2>Настройки</h2>
+            <label class="setting-row" for="show-grid"><span><strong>Сетка поля</strong><small>Показывать границы клеток</small></span><input id="show-grid" type="checkbox" checked></label>
+            <div class="setting-note"><strong>Управление</strong><p>WASD или стрелки — движение. Esc — открыть меню и поставить игру на паузу.</p></div>
+            <button id="back-lobby" class="menu-button quiet" type="button">Назад <span>←</span></button>
+          </section>
+
+          <section id="exit-menu" class="menu-screen exit-menu" aria-label="Выход" hidden>
+            <div class="menu-eyebrow">MEGA SNAKE</div>
+            <h2>До встречи!</h2>
+            <p>Игру можно закрыть вместе с этой вкладкой.</p>
+            <button id="exit-back" class="menu-button primary" type="button">В главное меню <span>←</span></button>
+          </section>
+        </div>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

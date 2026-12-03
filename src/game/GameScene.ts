@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { SNAKE_SETTINGS } from '../settings/snake';
+import snakeHeadUrl from '../characters/snake-head.png';
+import appleUrl from './apple.png';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
-type GameStatus = 'ready' | 'playing' | 'won' | 'lost';
+type GameStatus = 'ready' | 'playing' | 'paused' | 'won' | 'lost';
 
 const CARDINAL_DIRECTIONS: Direction[] = [
   { x: 0, y: -1 },
@@ -34,15 +36,24 @@ export class GameScene extends Phaser.Scene {
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
   private status: GameStatus = 'ready';
+  private statusBeforePause: 'ready' | 'playing' = 'ready';
+  private gridVisible = true;
   private applesCollected = 0;
   private timeSinceStep = 0;
+  private boardGraphics!: Phaser.GameObjects.Graphics;
   private snakeGraphics!: Phaser.GameObjects.Graphics;
-  private appleGraphics!: Phaser.GameObjects.Graphics;
+  private headSprite!: Phaser.GameObjects.Image;
+  private appleSprite!: Phaser.GameObjects.Image;
   private scoreText!: Phaser.GameObjects.Text;
   private instructionText!: Phaser.GameObjects.Text;
 
-  constructor() {
+  constructor(private readonly isGameActive: () => boolean) {
     super('GameScene');
+  }
+
+  preload(): void {
+    if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
+    if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
   }
 
   create(): void {
@@ -62,18 +73,22 @@ export class GameScene extends Phaser.Scene {
     this.applesCollected = 0;
     this.timeSinceStep = 0;
 
+    this.boardGraphics = this.add.graphics();
     this.drawBoard();
     this.snakeGraphics = this.add.graphics();
-    this.appleGraphics = this.add.graphics();
+    this.headSprite = this.add.image(0, 0, 'snake-head')
+      .setDisplaySize(SNAKE_SETTINGS.cellSize * 1.3, SNAKE_SETTINGS.cellSize * 1.3);
+    this.appleSprite = this.add.image(0, 0, 'apple')
+      .setDisplaySize(SNAKE_SETTINGS.cellSize * 0.88, SNAKE_SETTINGS.cellSize * 0.88);
     this.scoreText = this.add.text(32, 26, '', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '24px',
-      color: '#f8fafc',
+      color: '#ecfff5',
     });
-    this.instructionText = this.add.text(928, 31, 'Нажмите WASD / стрелку, чтобы начать', {
+    this.instructionText = this.add.text(928, 70, 'Нажмите WASD / стрелку, чтобы начать', {
       fontFamily: 'system-ui, sans-serif',
-      fontSize: '18px',
-      color: '#94a3b8',
+      fontSize: '16px',
+      color: '#a9c9b8',
     }).setOrigin(1, 0);
     this.updateScore();
     this.drawPieces();
@@ -101,6 +116,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (!this.isGameActive()) return;
     const next = DIRECTIONS[event.code];
     if (!next) return;
     event.preventDefault();
@@ -191,16 +207,19 @@ export class GameScene extends Phaser.Scene {
 
   private drawBoard(): void {
     const { boardX, boardY, cellSize, columns, rows } = SNAKE_SETTINGS;
-    const board = this.add.graphics();
-    board.fillStyle(0x172033).fillRect(boardX, boardY, columns * cellSize, rows * cellSize);
-    board.lineStyle(1, 0x324155, 0.45);
-    for (let x = 1; x < columns; x += 1) {
-      board.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + rows * cellSize);
+    const board = this.boardGraphics;
+    board.clear();
+    board.fillStyle(0x102426).fillRect(boardX, boardY, columns * cellSize, rows * cellSize);
+    if (this.gridVisible) {
+      board.lineStyle(1, 0x37635c, 0.42);
+      for (let x = 1; x < columns; x += 1) {
+        board.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + rows * cellSize);
+      }
+      for (let y = 1; y < rows; y += 1) {
+        board.lineBetween(boardX, boardY + y * cellSize, boardX + columns * cellSize, boardY + y * cellSize);
+      }
     }
-    for (let y = 1; y < rows; y += 1) {
-      board.lineBetween(boardX, boardY + y * cellSize, boardX + columns * cellSize, boardY + y * cellSize);
-    }
-    board.lineStyle(3, 0x64748b).strokeRect(boardX, boardY, columns * cellSize, rows * cellSize);
+    board.lineStyle(3, 0x6ee7b7).strokeRect(boardX, boardY, columns * cellSize, rows * cellSize);
   }
 
   private drawPieces(progress = 1): void {
@@ -210,7 +229,15 @@ export class GameScene extends Phaser.Scene {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
       const y = previous.y + (segment.y - previous.y) * progress;
-      this.snakeGraphics.fillStyle(index === 0 ? 0x5eead4 : 0x0d9488);
+      if (index === 0) {
+        this.headSprite.setPosition(
+          boardX + (x + 0.5) * cellSize,
+          boardY + (y + 0.5) * cellSize,
+        );
+        this.headSprite.setRotation(Math.atan2(this.direction.y, this.direction.x));
+        return;
+      }
+      this.snakeGraphics.fillStyle(0x0d9488);
       this.snakeGraphics.fillRoundedRect(
         boardX + x * cellSize + 3,
         boardY + y * cellSize + 3,
@@ -220,13 +247,34 @@ export class GameScene extends Phaser.Scene {
       );
     });
 
-    this.appleGraphics.clear();
-    if (this.apple) {
-      const x = boardX + (this.apple.x + 0.5) * cellSize;
-      const y = boardY + (this.apple.y + 0.5) * cellSize;
-      this.appleGraphics.fillStyle(0xef4444).fillCircle(x, y + 2, cellSize * 0.34);
-      this.appleGraphics.fillStyle(0x84cc16).fillEllipse(x + 5, y - 10, 12, 6);
-    }
+    this.appleSprite.setVisible(this.apple !== null);
+    if (this.apple) this.appleSprite.setPosition(
+      boardX + (this.apple.x + 0.5) * cellSize,
+      boardY + (this.apple.y + 0.5) * cellSize,
+    );
+  }
+
+  restartRun(): void {
+    this.scene.restart();
+  }
+
+  pauseRun(): void {
+    if (this.status !== 'ready' && this.status !== 'playing') return;
+    this.statusBeforePause = this.status;
+    this.status = 'paused';
+  }
+
+  resumeRun(): void {
+    if (this.status === 'paused') this.status = this.statusBeforePause;
+  }
+
+  canContinue(): boolean {
+    return this.status === 'ready' || this.status === 'playing' || this.status === 'paused';
+  }
+
+  setGridVisible(visible: boolean): void {
+    this.gridVisible = visible;
+    if (this.boardGraphics) this.drawBoard();
   }
 
   private updateScore(): void {
@@ -236,24 +284,24 @@ export class GameScene extends Phaser.Scene {
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
     const { width, height } = this.scale;
-    this.add.rectangle(width / 2, height / 2, width, height, 0x07111f, 0.82);
+    this.add.rectangle(width / 2, height / 2, width, height, 0x071719, 0.88);
     this.add.text(width / 2, height / 2 - 98, status === 'won' ? 'Уровень пройден' : 'Попытка окончена', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '42px',
-      color: '#f8fafc',
+      color: '#ecfff5',
     }).setOrigin(0.5);
     this.add.text(width / 2, height / 2 - 24, `${reason} · Яблоки: ${this.applesCollected}`, {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '22px',
-      color: '#cbd5e1',
+      color: '#abc9bb',
     }).setOrigin(0.5);
 
-    const restart = this.add.rectangle(width / 2, height / 2 + 64, 240, 58, 0x0d9488)
+    const restart = this.add.rectangle(width / 2, height / 2 + 64, 240, 58, 0xa9f3bc)
       .setInteractive({ useHandCursor: true });
     this.add.text(width / 2, height / 2 + 64, 'Сыграть снова', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '22px',
-      color: '#ffffff',
+      color: '#0b2420',
     }).setOrigin(0.5);
     restart.on('pointerdown', () => this.scene.restart());
   }
