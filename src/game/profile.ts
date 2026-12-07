@@ -1,12 +1,13 @@
 import { SKINS } from '../settings/skins';
 
-export type Profile = { apples: number; owned: string[]; snake: string; apple: string };
+export type Profile = { apples: number; owned: string[]; snake: string; apple: string; hasStartedGame: boolean };
 const KEY = 'mega-snake-profile-v1';
 export function loadProfile(): Profile {
-  const profile: Profile = { apples: 0, owned: ['emerald', 'ruby'], snake: 'emerald', apple: 'ruby' };
+  const profile: Profile = { apples: 0, owned: ['emerald', 'ruby'], snake: 'emerald', apple: 'ruby', hasStartedGame: false };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!saved || typeof saved !== 'object') return profile;
+    profile.hasStartedGame = saved.hasStartedGame === true;
     if (Number.isSafeInteger(saved.apples) && saved.apples >= 0) profile.apples = saved.apples;
     if (Array.isArray(saved.owned)) profile.owned = [...new Set([...profile.owned, ...saved.owned.filter((id: unknown) => SKINS.some(s => s.id === id))])];
     for (const kind of ['snake', 'apple'] as const) {

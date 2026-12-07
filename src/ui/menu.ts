@@ -87,7 +87,19 @@ export function createMenu(scene: GameScene): MenuController {
   let rewardGranted = false;
   let screen: Screen = 'main';
   let lobbyMode: LobbyMode = 'new';
-  const canContinue = (): boolean => scene.canContinue();
+  // A finished attempt does not end the player's saved game session.
+  const canContinue = (): boolean => profile.hasStartedGame || scene.canContinue();
+  if (scene.canContinue() && !profile.hasStartedGame) {
+    profile.hasStartedGame = true;
+    persist();
+  }
+
+  function startRun(): void {
+    rewardGranted = false;
+    profile.hasStartedGame = true;
+    persist();
+    scene.restartRun();
+  }
 
   function render(): void {
     overlay.hidden = screen === 'game';
@@ -100,7 +112,7 @@ export function createMenu(scene: GameScene): MenuController {
     screens.result.hidden = screen !== 'result';
     renderCollection();
     continueButton.disabled = !canContinue();
-    continueButton.title = canContinue() ? 'Вернуться к незавершённой игре' : 'Сначала начните новую игру';
+    continueButton.title = canContinue() ? 'Вернуться к текущей арене' : 'Сначала начните новую игру';
     lobbyTitle.textContent = lobbyMode === 'new' ? 'Новая игра' : 'Продолжить';
   }
 
@@ -120,9 +132,8 @@ export function createMenu(scene: GameScene): MenuController {
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
   continueButton.addEventListener('click', () => openLobby('continue'));
   element<HTMLButtonElement>('play-game').addEventListener('click', () => {
-    if (lobbyMode === 'new') {
-      rewardGranted = false;
-      scene.restartRun();
+    if (lobbyMode === 'new' || !scene.canContinue()) {
+      startRun();
     } else {
       scene.resumeRun();
     }
@@ -152,8 +163,7 @@ export function createMenu(scene: GameScene): MenuController {
     render();
   });
   element<HTMLButtonElement>('result-restart').addEventListener('click', () => {
-    rewardGranted = false;
-    scene.restartRun();
+    startRun();
     screen = 'game';
     render();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
