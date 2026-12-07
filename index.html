@@ -13,7 +13,7 @@
         <div id="game-hud" class="game-hud" hidden>
           <div class="hud-title"><span>MEGA SNAKE</span><strong>АРЕНА 01</strong></div>
           <div class="hud-score"><img id="hud-apple" alt="" aria-hidden="true"><span>ЯБЛОКИ</span><strong id="score-value">0 / 10</strong></div>
-          <div id="ready-hint" class="ready-hint">Нажми WASD или стрелку, чтобы начать движение</div>
+          <div id="ready-hint" class="ready-hint">WASD или стрелки — начать движение</div>
         </div>
         <button id="pause-button" class="pause-button" type="button" hidden>Меню <span>Esc</span></button>
         <div id="menu" class="menu-overlay">
@@ -23,71 +23,80 @@
               <div class="brand-block">
                 <img id="brand-snake" class="brand-snake" alt="" aria-hidden="true">
                 <h1>MEGA<br><span>SNAKE</span></h1>
-                <p>Собирай яблоки. Расти. Найди свой путь.</p>
               </div>
               <div class="main-actions">
-                <h2 class="panel-heading">МЕНЮ</h2>
-                <button id="new-game" class="menu-button primary" type="button">Новая игра <span>↗</span></button>
-                <button id="continue-game" class="menu-button" type="button">Продолжить <span>→</span></button>
-                <button id="exit-game" class="menu-button quiet" type="button">Выйти <span>×</span></button>
+                <div class="panel-content">
+                  <h2 class="panel-heading">МЕНЮ</h2>
+                  <button id="new-game" class="menu-button primary" type="button">Новая игра <span>↗</span></button>
+                  <button id="continue-game" class="menu-button" type="button">Продолжить <span>→</span></button>
+                  <button id="exit-game" class="menu-button quiet" type="button">Выйти <span>×</span></button>
+                </div>
               </div>
             </div>
-            <div class="menu-footer"><span>01 / ПЕРВАЯ АРЕНА</span><span>WASD · СТРЕЛКИ</span></div>
           </section>
 
           <section id="lobby-menu" class="menu-screen lobby-menu" aria-label="Перед игрой" hidden>
             <aside class="skin-hub">
-              <div class="section-label">ХАБ СКИНОВ <span>01 / 02</span></div>
-              <h2>Твой стиль</h2>
-              <p class="hub-intro">Облики этой арены</p>
-              <div class="skin-card">
-                <div class="skin-art snake-art"><img id="snake-preview" alt="Изумрудная голова змейки"></div>
-                <div class="skin-info"><span>ЗМЕЙКА</span><strong>Изумрудная</strong><small>Выбрано</small></div>
-              </div>
-              <div class="skin-card">
-                <div class="skin-art apple-art"><img id="apple-preview" alt="Рубиновое яблоко"></div>
-                <div class="skin-info"><span>ЯБЛОКО</span><strong>Рубиновое</strong><small>Выбрано</small></div>
+              <div class="panel-content">
+                <div class="section-label">ТВОИ ЯБЛОКИ</div>
+                <h2 class="wallet"><span id="wallet-value">0</span> 🍎</h2>
+                <p class="hub-intro">Награда за пройденные арены</p>
+                <div class="hub-tabs">
+                  <button id="open-inventory" class="menu-button" type="button">Инвентарь</button>
+                  <button id="open-shop" class="menu-button" type="button">Магазин</button>
+                </div>
+                <h3 id="collection-title">Инвентарь</h3>
+                <div id="collection-items" class="collection-items"></div>
+                <p id="collection-message" role="status" class="collection-message"></p>
               </div>
             </aside>
             <div class="lobby-content">
-              <div class="section-label">MEGA SNAKE <span>ПЕРВАЯ АРЕНА</span></div>
-              <div class="lobby-heading">
-                <span class="arena-number">01</span>
-                <h2 id="lobby-title">Новая игра</h2>
-                <p>Собери 10 яблок и не столкнись со стеной или собственным хвостом.</p>
+              <div class="panel-content">
+                <div class="section-label">ПЕРВАЯ АРЕНА · ДЖУНГЛИ</div>
+                <div class="lobby-heading">
+                  <span class="arena-number">01</span>
+                  <h2 id="lobby-title">Новая игра</h2>
+                  <p>Собери 10 яблок и не столкнись со стеной или собственным хвостом.</p>
+                </div>
+                <div class="lobby-actions">
+                  <button id="play-game" class="menu-button primary" type="button">Играть <span>↗</span></button>
+                  <button id="open-settings" class="menu-button" type="button">Настройки <span>⚙</span></button>
+                  <button id="back-main" class="menu-button quiet" type="button">Назад <span>←</span></button>
+                </div>
+                <p class="arena-reward">Награда за победу: 10 яблок</p>
               </div>
-              <div class="lobby-actions">
-                <button id="play-game" class="menu-button primary" type="button">Играть <span>↗</span></button>
-                <button id="open-settings" class="menu-button" type="button">Настройки <span>⚙</span></button>
-                <button id="back-main" class="menu-button quiet" type="button">Назад <span>←</span></button>
-              </div>
-              <div class="control-hint">Управление <strong>W A S D</strong> или <strong>↑ ← ↓ →</strong></div>
             </div>
           </section>
 
           <section id="settings-menu" class="menu-screen settings-menu" aria-label="Настройки" hidden>
-            <div class="section-label">MEGA SNAKE <span>НАСТРОЙКИ</span></div>
-            <h2>Настройки</h2>
-            <label class="setting-row" for="show-grid"><span><strong>Сетка поля</strong><small>Показывать границы клеток</small></span><input id="show-grid" type="checkbox" checked></label>
-            <div class="setting-note"><strong>Управление</strong><p>WASD или стрелки — движение. Esc — открыть меню и поставить игру на паузу.</p></div>
-            <button id="back-lobby" class="menu-button quiet" type="button">Назад <span>←</span></button>
+            <div class="panel-content">
+              <div class="section-label">MEGA SNAKE</div>
+              <h2>Настройки</h2>
+              <label class="setting-row" for="show-grid"><span><strong>Сетка поля</strong><small>Показывать границы клеток</small></span><input id="show-grid" type="checkbox" checked></label>
+              <div class="setting-note"><strong>Управление</strong><p>WASD или стрелки — движение. Esc — открыть меню и поставить игру на паузу.</p></div>
+              <button id="back-lobby" class="menu-button quiet" type="button">Назад <span>←</span></button>
+            </div>
           </section>
 
           <section id="exit-menu" class="menu-screen exit-menu" aria-label="Выход" hidden>
-            <div class="menu-eyebrow">MEGA SNAKE</div>
-            <h2>До встречи!</h2>
-            <p>Игру можно закрыть вместе с этой вкладкой.</p>
-            <button id="exit-back" class="menu-button primary" type="button">В главное меню <span>←</span></button>
+            <div class="panel-content">
+              <div class="menu-eyebrow">MEGA SNAKE</div>
+              <h2>До встречи!</h2>
+              <p>Игру можно закрыть вместе с этой вкладкой.</p>
+              <button id="exit-back" class="menu-button primary" type="button">В главное меню <span>←</span></button>
+            </div>
           </section>
 
           <section id="result-menu" class="menu-screen result-menu" aria-label="Результат" hidden>
-            <div class="menu-eyebrow">АРЕНА 01 · РЕЗУЛЬТАТ</div>
-            <h2 id="result-title">Попытка окончена</h2>
-            <p id="result-reason"></p>
-            <div class="result-score"><span>СОБРАНО ЯБЛОК</span><strong id="result-score">0 / 10</strong></div>
-            <div class="result-actions">
-              <button id="result-restart" class="menu-button primary" type="button">Сыграть снова <span>↗</span></button>
-              <button id="result-main" class="menu-button quiet" type="button">В главное меню <span>←</span></button>
+            <div class="panel-content">
+              <div class="menu-eyebrow">АРЕНА 01 · РЕЗУЛЬТАТ</div>
+              <h2 id="result-title">Попытка окончена</h2>
+              <p id="result-reason"></p>
+              <div class="result-score"><span>СОБРАНО ЯБЛОК</span><strong id="result-score">0 / 10</strong></div>
+              <div class="result-actions">
+                <button id="result-restart" class="menu-button primary" type="button">Сыграть снова <span>↗</span></button>
+                <button id="result-main" class="menu-button quiet" type="button">В главное меню <span>←</span></button>
+              </div>
             </div>
           </section>
         </div>

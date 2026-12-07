@@ -4,6 +4,9 @@ import snakeHeadUrl from '../characters/snake-head.png';
 import snakeBodyUrl from '../characters/snake-body.png';
 import snakeTailUrl from '../characters/snake-tail.png';
 import appleUrl from './apple.png';
+import jungleUrl from '../ui/assets/wood-bg.png';
+import panelUrl from '../ui/assets/panel.png';
+import { loadRun, saveRun } from './savedRun';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
@@ -42,6 +45,9 @@ function sameCell(a: Cell, b: Cell): boolean {
 }
 
 export class GameScene extends Phaser.Scene {
+  private savedRun = loadRun();
+  private runAvailable = this.savedRun !== null;
+  private resumeOnCreate = false;
   private snake: Cell[] = [];
   private previousSnake: Cell[] = [];
   private direction: Direction = DIRECTIONS.ArrowRight;
@@ -53,6 +59,10 @@ export class GameScene extends Phaser.Scene {
   private applesCollected = 0;
   private timeSinceStep = 0;
   private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
+  private snakeTint = 0xffffff;
+  private appleTint = 0xffffff;
+  private arenaBackdrop!: Phaser.GameObjects.Image;
+  private arenaFrame!: Phaser.GameObjects.Image;
   private boardGraphics!: Phaser.GameObjects.Graphics;
   private glowGraphics!: Phaser.GameObjects.Graphics;
   private snakeGraphics!: Phaser.GameObjects.Graphics;
@@ -66,6 +76,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
+    if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', panelUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
     if (!this.textures.exists('snake-tail')) this.load.image('snake-tail', snakeTailUrl);
@@ -89,7 +101,22 @@ export class GameScene extends Phaser.Scene {
     this.applesCollected = 0;
     this.timeSinceStep = 0;
 
+    if (this.savedRun) {
+      this.snake = this.savedRun.snake;
+      this.previousSnake = this.snake.map(segment => ({ ...segment }));
+      this.direction = this.savedRun.direction;
+      this.apple = this.savedRun.apple;
+      this.applesCollected = this.savedRun.score;
+      this.statusBeforePause = this.savedRun.started ? 'playing' : 'ready';
+      this.status = this.resumeOnCreate ? this.statusBeforePause : 'paused';
+      this.timeSinceStep = this.savedRun.started ? SNAKE_SETTINGS.stepMs : 0;
+      this.savedRun = null;
+    }
+    this.resumeOnCreate = false;
+
     this.updateLayout();
+    this.arenaBackdrop = this.add.image(0, 0, 'jungle').setOrigin(0);
+    this.arenaFrame = this.add.image(0, 0, 'arena-frame');
     this.boardGraphics = this.add.graphics();
     this.drawBoard();
     this.glowGraphics = this.add.graphics();
@@ -99,9 +126,11 @@ export class GameScene extends Phaser.Scene {
     this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.updateSpriteSizes();
+    this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
-    this.callbacks.onScoreChange(0);
-    this.callbacks.onReadyChange(true);
+    this.callbacks.onScoreChange(this.applesCollected);
+    this.callbacks.onReadyChange(this.status === 'ready' || (this.status === 'paused' && this.statusBeforePause === 'ready'));
+    this.persistRun();
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('Keyboard input is unavailable.');
@@ -114,7 +143,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.status !== 'playing') return;
+    if (this.status !== 'playing' || !this.callbacks.isGameActive()) return;
 
     // A hidden tab or slow frame must not move the snake several cells at once.
     this.timeSinceStep += Math.min(delta, SNAKE_SETTINGS.stepMs);
@@ -187,6 +216,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.apple === null) this.spawnApple();
+    this.persistRun();
   }
 
   private isInsideBoard(cell: Cell): boolean {
@@ -259,21 +289,22 @@ export class GameScene extends Phaser.Scene {
     const boardHeight = rows * cellSize;
     const board = this.boardGraphics;
     board.clear();
-    board.fillStyle(0x071b1c).fillRect(0, 0, this.scale.width, this.scale.height);
-    board.fillStyle(0x0c2626).fillRoundedRect(boardX - 16, boardY - 16, boardWidth + 32, boardHeight + 32, 18);
-    board.lineStyle(2, 0x4baf87, 0.45).strokeRect(boardX - 12, boardY - 12, boardWidth + 24, boardHeight + 24);
-    board.fillStyle(0x173b37).fillRect(boardX, boardY, boardWidth, boardHeight);
+    this.arenaBackdrop.setDisplaySize(this.scale.width, this.scale.height);
+    this.arenaFrame.setPosition(boardX + boardWidth / 2, boardY + boardHeight / 2 - 8).setDisplaySize(boardWidth + 52, boardHeight + 72);
+
+    board.lineStyle(2, 0x61380f, 0.8).strokeRect(boardX - 12, boardY - 12, boardWidth + 24, boardHeight + 24);
+    board.fillStyle(0x536b3c).fillRect(boardX, boardY, boardWidth, boardHeight);
     if (this.gridVisible) {
       for (let y = 0; y < rows; y += 1) {
         for (let x = 0; x < columns; x += 1) {
           if ((x + y) % 2 === 0) continue;
-          board.fillStyle(0x1e4941).fillRect(boardX + x * cellSize, boardY + y * cellSize, cellSize, cellSize);
+          board.fillStyle(0x607a46).fillRect(boardX + x * cellSize, boardY + y * cellSize, cellSize, cellSize);
         }
       }
     }
-    board.lineStyle(4, 0x92f4b8).strokeRect(boardX, boardY, boardWidth, boardHeight);
+    board.lineStyle(4, 0xd8af58).strokeRect(boardX, boardY, boardWidth, boardHeight);
     const marker = Math.max(14, cellSize * 0.7);
-    board.lineStyle(5, 0xe4ffdc);
+    board.lineStyle(5, 0xf3d28e);
     board.lineBetween(boardX, boardY, boardX + marker, boardY);
     board.lineBetween(boardX, boardY, boardX, boardY + marker);
     board.lineBetween(boardX + boardWidth, boardY + boardHeight, boardX + boardWidth - marker, boardY + boardHeight);
@@ -302,7 +333,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     while (this.bodySprites.length < this.snake.length - 2) {
-      const sprite = this.add.image(0, 0, 'snake-body').setDisplaySize(cellSize * 1.2, cellSize * 1.3);
+      const sprite = this.add.image(0, 0, 'snake-body').setTint(this.snakeTint).setDisplaySize(cellSize * 1.2, cellSize * 1.3);
       sprite.setDepth(2);
       this.bodySprites.push(sprite);
     }
@@ -333,7 +364,21 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  setSkins(snakeTint: number, appleTint: number): void {
+    this.snakeTint = snakeTint;
+    this.appleTint = appleTint;
+    if (!this.headSprite) return;
+    this.headSprite.setTint(snakeTint);
+    this.tailSprite.setTint(snakeTint);
+    this.bodySprites.forEach(sprite => sprite.setTint(snakeTint));
+    this.appleSprite.setTint(appleTint);
+  }
+
   restartRun(): void {
+    this.savedRun = null;
+    this.runAvailable = true;
+    this.resumeOnCreate = false;
+    saveRun(null);
     this.scene.restart();
   }
 
@@ -344,11 +389,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   resumeRun(): void {
+    this.resumeOnCreate = true;
     if (this.status === 'paused') this.status = this.statusBeforePause;
   }
 
   canContinue(): boolean {
-    return this.status === 'ready' || this.status === 'playing' || this.status === 'paused';
+    return this.runAvailable;
+  }
+
+  private persistRun(): void {
+    if (!this.runAvailable) return;
+    saveRun({
+      snake: this.snake,
+      direction: this.direction,
+      apple: this.apple,
+      score: this.applesCollected,
+      started: this.status === 'playing' || (this.status === 'paused' && this.statusBeforePause === 'playing'),
+    });
   }
 
   setGridVisible(visible: boolean): void {
@@ -358,6 +415,8 @@ export class GameScene extends Phaser.Scene {
 
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
+    this.runAvailable = false;
+    saveRun(null);
     this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected });
   }
 }

@@ -1,4 +1,6 @@
 import type { GameResult, GameScene } from '../game/GameScene';
+import { SKINS } from '../settings/skins';
+import { buySkin, loadProfile, saveProfile } from '../game/profile';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
@@ -38,16 +40,54 @@ export function createMenu(scene: GameScene): MenuController {
   const resultTitle = element<HTMLElement>('result-title');
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
-  element<HTMLImageElement>('snake-preview').src = snakeHeadUrl;
   element<HTMLImageElement>('brand-snake').src = snakeHeadUrl;
-  element<HTMLImageElement>('apple-preview').src = appleUrl;
   element<HTMLImageElement>('hud-apple').src = appleUrl;
 
+  const profile = loadProfile();
+  let collection: 'inventory' | 'shop' = 'inventory';
+  const collectionItems = element<HTMLDivElement>('collection-items');
+  const collectionMessage = element<HTMLElement>('collection-message');
+  function applySkins(): void {
+    scene.setSkins(SKINS.find(s => s.id === profile.snake)!.tint, SKINS.find(s => s.id === profile.apple)!.tint);
+  }
+  function persist(): void {
+    if (!saveProfile(profile)) collectionMessage.textContent = 'Браузер не разрешил сохранение. Прогресс доступен только в этой вкладке.';
+  }
+  function renderCollection(): void {
+    element<HTMLElement>('wallet-value').textContent = String(profile.apples);
+    element<HTMLElement>('collection-title').textContent = collection === 'inventory' ? 'Инвентарь · выбранные облики' : 'Магазин · цветовые варианты';
+    element<HTMLButtonElement>('open-inventory').setAttribute('aria-pressed', String(collection === 'inventory'));
+    element<HTMLButtonElement>('open-shop').setAttribute('aria-pressed', String(collection === 'shop'));
+    collectionItems.replaceChildren();
+    for (const skin of SKINS.filter(s => collection === 'shop' ? s.price > 0 : profile.owned.includes(s.id))) {
+      const owned = profile.owned.includes(skin.id);
+      const selected = profile[skin.kind] === skin.id;
+      const row = document.createElement('div'); row.className = 'collection-row';
+      const image = document.createElement('img'); image.src = skin.kind === 'snake' ? snakeHeadUrl : appleUrl; image.alt = skin.name; image.style.filter = skin.filter;
+      const label = document.createElement('div');
+      const name = document.createElement('strong'); name.textContent = skin.name;
+      const detail = document.createElement('small'); detail.textContent = skin.kind === 'snake' ? 'Змейка' : 'Яблоко';
+      label.append(name, detail);
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'menu-button item-action';
+      button.textContent = selected ? 'Выбрано' : owned ? 'Выбрать' : `${skin.price} 🍎`;
+      button.disabled = selected || (!owned && profile.apples < skin.price);
+      button.addEventListener('click', () => {
+        if (!owned && !buySkin(profile, skin.id)) return;
+        profile[skin.kind] = skin.id;
+        collectionMessage.textContent = `${skin.name}: выбран${skin.kind === 'snake' ? 'а' : 'о'}`;
+        applySkins(); persist(); renderCollection();
+      });
+      row.append(image, label, button); collectionItems.append(row);
+    }
+  }
+  for (const [id, mode] of [['open-inventory', 'inventory'], ['open-shop', 'shop']] as const) {
+    element<HTMLButtonElement>(id).addEventListener('click', () => { collection = mode; collectionMessage.textContent = ''; renderCollection(); });
+  }
+  applySkins();
+  let rewardGranted = false;
   let screen: Screen = 'main';
   let lobbyMode: LobbyMode = 'new';
-  let hasSession = false;
-
-  const canContinue = (): boolean => hasSession && scene.canContinue();
+  const canContinue = (): boolean => scene.canContinue();
 
   function render(): void {
     overlay.hidden = screen === 'game';
@@ -58,7 +98,9 @@ export function createMenu(scene: GameScene): MenuController {
     screens.settings.hidden = screen !== 'settings';
     screens.exit.hidden = screen !== 'exit';
     screens.result.hidden = screen !== 'result';
+    renderCollection();
     continueButton.disabled = !canContinue();
+    continueButton.title = canContinue() ? 'Вернуться к незавершённой игре' : 'Сначала начните новую игру';
     lobbyTitle.textContent = lobbyMode === 'new' ? 'Новая игра' : 'Продолжить';
   }
 
@@ -79,8 +121,8 @@ export function createMenu(scene: GameScene): MenuController {
   continueButton.addEventListener('click', () => openLobby('continue'));
   element<HTMLButtonElement>('play-game').addEventListener('click', () => {
     if (lobbyMode === 'new') {
+      rewardGranted = false;
       scene.restartRun();
-      hasSession = true;
     } else {
       scene.resumeRun();
     }
@@ -110,10 +152,11 @@ export function createMenu(scene: GameScene): MenuController {
     render();
   });
   element<HTMLButtonElement>('result-restart').addEventListener('click', () => {
+    rewardGranted = false;
     scene.restartRun();
-    hasSession = true;
     screen = 'game';
     render();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   element<HTMLButtonElement>('result-main').addEventListener('click', () => {
     screen = 'main';
@@ -141,8 +184,9 @@ export function createMenu(scene: GameScene): MenuController {
       readyHint.hidden = !ready;
     },
     showResult: ({ won, reason, apples }) => {
+      if (won && !rewardGranted) { profile.apples += apples; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
-      resultReason.textContent = reason;
+      resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
       resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToWin}`;
       screen = 'result';
       render();
