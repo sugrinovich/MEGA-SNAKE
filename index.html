@@ -40,7 +40,6 @@
               <div class="panel-content">
                 <div class="inventory-header">
                   <div><div class="section-label">ТВОЯ КОЛЛЕКЦИЯ</div><h2 id="collection-title">Инвентарь</h2></div>
-                  <div class="wallet" aria-label="Баланс яблок"><img src="/src/game/apple.png" alt="Яблоки"><strong id="wallet-value">0</strong></div>
                 </div>
                 <div id="inventory-overview" class="inventory-overview">
                   <p class="hub-intro">Выбери категорию, чтобы посмотреть все облики.</p>
@@ -67,26 +66,40 @@
             </aside>
             <div class="lobby-content">
               <div class="panel-content">
-                <div class="section-label">MEGA SNAKE</div>
-                <div class="lobby-heading">
+                <div class="lobby-header">
+                  <div class="section-label">MEGA SNAKE</div>
                   <h2 id="lobby-title">Новая игра</h2>
-                  <p>Джунгли · арена 01<br>Собери 10 яблок.</p>
                 </div>
+                <p class="lobby-intro">Выбери свой путь по джунглям.</p>
                 <div class="lobby-actions">
                   <button id="play-game" class="menu-button primary" type="button">Играть <span>↗</span></button>
                   <button id="open-settings" class="menu-button" type="button">Настройки <span>⚙</span></button>
                   <button id="back-main" class="menu-button quiet" type="button">Назад <span>←</span></button>
                 </div>
-                <p class="arena-reward">Награда за победу: 10 яблок</p>
               </div>
             </div>
           </section>
 
-          <dialog id="skin-dialog" class="skin-dialog" aria-labelledby="skin-name" aria-describedby="skin-notice">
+          <section id="map-menu" class="menu-screen map-menu" aria-label="Карта уровней" hidden>
+            <header class="map-header">
+              <button id="map-back" class="menu-button" type="button"><span>←</span> Назад</button>
+              <div><div class="section-label">MEGA SNAKE</div><h2>Тропа джунглей</h2></div>
+              <span id="map-range" class="map-range" aria-live="polite">1–5 / 10</span>
+            </header>
+            <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Горизонтальная карта. Стрелки влево и вправо — перелистнуть."></div>
+            <nav class="map-navigation" aria-label="Страницы карты">
+              <button id="map-prev" class="menu-button" type="button" aria-label="Предыдущие пять уровней">←</button>
+              <span id="map-page-label" aria-live="polite">1 / 2</span>
+              <button id="map-next" class="menu-button" type="button" aria-label="Следующие пять уровней">→</button>
+            </nav>
+          </section>
+
+          <dialog id="skin-dialog" class="skin-dialog" aria-labelledby="skin-name" aria-describedby="skin-description skin-notice">
             <div class="panel-content">
               <div id="skin-kind" class="section-label"></div>
               <h2 id="skin-name"></h2>
               <img id="skin-preview" class="skin-preview" alt="">
+              <p id="skin-description"></p>
               <p id="skin-price" class="skin-price"></p>
               <p id="skin-balance"></p>
               <p id="skin-notice" role="status"></p>

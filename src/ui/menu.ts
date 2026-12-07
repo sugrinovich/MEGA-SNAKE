@@ -2,11 +2,13 @@ import type { GameResult, GameScene } from '../game/GameScene';
 import { SKINS } from '../settings/skins';
 import { loadProfile } from '../game/profile';
 import { createInventory } from './inventory';
+import { createLevelMap } from './levelMap';
+import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
 
-type Screen = 'main' | 'lobby' | 'settings' | 'game' | 'exit' | 'result';
+type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -29,6 +31,7 @@ export function createMenu(scene: GameScene): MenuController {
   const screens = {
     main: element<HTMLElement>('main-menu'),
     lobby: element<HTMLElement>('lobby-menu'),
+    map: element<HTMLElement>('map-menu'),
     settings: element<HTMLElement>('settings-menu'),
     exit: element<HTMLElement>('exit-menu'),
     result: element<HTMLElement>('result-menu'),
@@ -68,12 +71,15 @@ export function createMenu(scene: GameScene): MenuController {
     scene.restartRun();
   }
 
+  const levelMap = createLevelMap(beginLevel);
+
   function render(): void {
     overlay.hidden = screen === 'game';
     hud.hidden = screen !== 'game';
     pauseButton.hidden = screen !== 'game';
     screens.main.hidden = screen !== 'main';
     screens.lobby.hidden = screen !== 'lobby';
+    screens.map.hidden = screen !== 'map';
     screens.settings.hidden = screen !== 'settings';
     screens.exit.hidden = screen !== 'exit';
     screens.result.hidden = screen !== 'result';
@@ -98,7 +104,7 @@ export function createMenu(scene: GameScene): MenuController {
 
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
   continueButton.addEventListener('click', () => openLobby('continue'));
-  element<HTMLButtonElement>('play-game').addEventListener('click', () => {
+  function beginLevel(): void {
     if (lobbyMode === 'new' || !scene.canContinue()) {
       startRun();
     } else {
@@ -107,6 +113,16 @@ export function createMenu(scene: GameScene): MenuController {
     screen = 'game';
     render();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+  element<HTMLButtonElement>('play-game').addEventListener('click', () => {
+    screen = 'map';
+    render();
+    levelMap.open();
+  });
+  element<HTMLButtonElement>('map-back').addEventListener('click', () => {
+    screen = 'lobby';
+    render();
+    element<HTMLButtonElement>('play-game').focus();
   });
   element<HTMLButtonElement>('open-settings').addEventListener('click', () => {
     screen = 'settings';
@@ -146,7 +162,7 @@ export function createMenu(scene: GameScene): MenuController {
     if (event.code !== 'Escape') return;
     event.preventDefault();
     if (screen === 'game') pause();
-    else if (screen === 'settings') screen = 'lobby';
+    else if (screen === 'settings' || screen === 'map') screen = 'lobby';
     else if (screen === 'lobby' || screen === 'exit' || screen === 'result') screen = 'main';
     render();
   });

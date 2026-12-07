@@ -98,10 +98,8 @@ button { font: inherit; }
   gap: 20px;
   padding: 16px;
 }
-.skin-hub { height: clamp(660px, calc(100dvh - 32px), 800px); }
-.lobby-content { height: 620px; }
+.skin-hub, .lobby-content { height: clamp(660px, calc(100dvh - 32px), 800px); }
 .lobby-content .panel-content { inset-inline: 15%; }
-.lobby-content h2 { font-size: 28px; }
 .section-label { color: #9a531a; font-size: 11px; font-weight: 800; line-height: 1.5; letter-spacing: .06em; }
 .skin-hub h2, .lobby-content h2, .settings-menu h2, .exit-menu h2, .result-menu h2 {
   margin: 0;
@@ -111,19 +109,19 @@ button { font: inherit; }
   letter-spacing: -.025em;
 }
 .inventory-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
-.inventory-header h2 { margin-top: 6px; }
-.wallet { display: flex; align-items: center; gap: 8px; color: #542910; font-size: 24px; }
-.wallet img { width: 36px; height: 36px; object-fit: contain; }
+.inventory-header h2, .lobby-header h2 { margin-top: 6px; }
+.lobby-header { margin-bottom: 24px; }
+.lobby-header #lobby-title { font-size: clamp(22px, 2vw, 28px); }
 .hub-intro { margin: 0 0 18px; color: #83522b; font-size: 13px; line-height: 1.5; }
 .inventory-overview { display: grid; gap: 16px; }
 .inventory-overview .hub-intro { margin-bottom: 0; }
 .equipment-card {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   width: 100%;
-  min-height: 140px;
-  padding: 24px 36px;
+  min-height: 156px;
+  padding: 32px 12%;
   border: 0;
   border-radius: 36px;
   color: #542910;
@@ -132,7 +130,7 @@ button { font: inherit; }
   cursor: pointer;
   transition: filter 120ms ease;
 }
-.equipment-card > img { width: 84px; height: 84px; object-fit: contain; flex-shrink: 0; }
+.equipment-card > img { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
 .equipment-card > span { display: grid; gap: 6px; min-width: 0; }
 .equipment-card small { color: #895321; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .equipment-card strong { font-size: 21px; }
@@ -186,11 +184,8 @@ button { font: inherit; }
 .skin-dialog .skin-price { font-size: 18px; font-weight: 800; }
 .skin-dialog-actions { display: grid; gap: 10px; margin-top: 18px; }
 .skin-dialog-actions .menu-button { min-height: 56px; justify-content: center; }
-.lobby-heading { margin-top: 22px; }
-.lobby-heading h2 { margin: 8px 0 14px; }
-.lobby-heading p { margin: 0 0 24px; color: #79502c; font-size: 15px; line-height: 1.5; }
+.lobby-intro { margin: 0 0 24px; color: #79502c; font-size: 15px; line-height: 1.5; }
 .lobby-actions { display: grid; gap: 12px; }
-.arena-reward { margin-top: 22px; color: #79502c; font-size: 13px; line-height: 1.5; }
 
 .settings-menu, .exit-menu, .result-menu {
   inset: 16px auto auto 50%;
@@ -242,7 +237,7 @@ button { font: inherit; }
   .menu-button { font-size: 15px; padding-inline: 24px; }
   .hub-tabs { gap: 4px; }
   .hub-tabs .menu-button { padding-inline: 12px; font-size: 12px; }
-  .equipment-card { gap: 10px; padding: 20px 24px; min-height: 120px; }
+  .equipment-card { gap: 12px; padding: 28px 12%; min-height: 140px; }
   .equipment-card > img { width: 48px; height: 64px; }
   .equipment-card strong { font-size: 16px; }
   .skin-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }

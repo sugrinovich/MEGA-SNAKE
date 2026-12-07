@@ -46,11 +46,15 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     element<HTMLElement>('skin-name').textContent = inspected.name;
     element<HTMLElement>('skin-kind').textContent = inspected.kind === 'snake' ? 'ОБЛИК ЗМЕЙКИ' : 'ОБЛИК ЯБЛОКА';
     preview(element<HTMLImageElement>('skin-preview'), inspected);
-    element<HTMLElement>('skin-price').textContent = owned ? 'Облик в коллекции' : `Цена: ${inspected.price} яблок`;
-    element<HTMLElement>('skin-balance').textContent = `У тебя: ${profile.apples} яблок`;
+    element<HTMLElement>('skin-description').textContent = inspected.description;
+    element<HTMLElement>('skin-price').hidden = owned;
+    element<HTMLElement>('skin-balance').hidden = owned;
+    element<HTMLElement>('skin-notice').hidden = owned;
+    element<HTMLElement>('skin-price').textContent = owned ? '' : `Цена: ${inspected.price} яблок`;
+    element<HTMLElement>('skin-balance').textContent = owned ? '' : `У тебя: ${profile.apples} яблок`;
     element<HTMLElement>('skin-notice').textContent = !owned && profile.apples < inspected.price
       ? `Не хватает ${inspected.price - profile.apples} яблок. Их можно заработать на арене.`
-      : selected ? 'Этот облик уже выбран.' : owned ? 'Можно использовать в игре.' : 'После покупки облик останется в инвентаре.';
+      : owned ? '' : 'После покупки облик останется в инвентаре.';
     action.textContent = selected ? 'Выбрано' : owned ? 'Выбрать' : 'Купить';
     action.disabled = selected || (!owned && profile.apples < inspected.price);
   }
@@ -63,7 +67,6 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   }
 
   function render(): void {
-    element<HTMLElement>('wallet-value').textContent = String(profile.apples);
     overview.hidden = category !== null;
     catalogue.hidden = category === null;
     back.hidden = category === null;
@@ -124,14 +127,14 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     if (!inspected) return;
     if (!profile.owned.includes(inspected.id)) {
       if (!buySkin(profile, inspected.id)) return;
-      message.textContent = `${inspected.name}: добавлено в коллекцию.`;
+      message.textContent = '';
       persist();
       render();
       renderDetails();
       return;
     }
     profile[inspected.kind] = inspected.id;
-    message.textContent = `${inspected.name}: облик выбран.`;
+    message.textContent = '';
     onSelect();
     persist();
     render();
