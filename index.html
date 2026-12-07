@@ -38,25 +38,39 @@
           <section id="lobby-menu" class="menu-screen lobby-menu" aria-label="Перед игрой" hidden>
             <aside class="skin-hub">
               <div class="panel-content">
-                <div class="section-label">ТВОИ ЯБЛОКИ</div>
-                <h2 class="wallet"><span id="wallet-value">0</span> 🍎</h2>
-                <p class="hub-intro">Награда за пройденные арены</p>
-                <div class="hub-tabs">
-                  <button id="open-inventory" class="menu-button" type="button">Инвентарь</button>
-                  <button id="open-shop" class="menu-button" type="button">Магазин</button>
+                <div class="inventory-header">
+                  <div><div class="section-label">ТВОЯ КОЛЛЕКЦИЯ</div><h2 id="collection-title">Инвентарь</h2></div>
+                  <div class="wallet" aria-label="Баланс яблок"><img src="/src/game/apple.png" alt="Яблоки"><strong id="wallet-value">0</strong></div>
                 </div>
-                <h3 id="collection-title">Инвентарь</h3>
-                <div id="collection-items" class="collection-items"></div>
+                <div id="inventory-overview" class="inventory-overview">
+                  <p class="hub-intro">Выбери категорию, чтобы посмотреть все облики.</p>
+                  <button id="open-snake-skins" class="equipment-card" type="button">
+                    <img id="snake-equipped-image" alt="">
+                    <span><small>ЗМЕЙКА</small><strong id="snake-equipped-name"></strong><span>Открыть коллекцию →</span></span>
+                  </button>
+                  <button id="open-apple-skins" class="equipment-card" type="button">
+                    <img id="apple-equipped-image" alt="">
+                    <span><small>ЯБЛОКО</small><strong id="apple-equipped-name"></strong><span>Открыть коллекцию →</span></span>
+                  </button>
+                </div>
+                <div id="skin-catalogue" hidden>
+                  <div class="hub-tabs" aria-label="Категории обликов">
+                    <button id="snake-category" class="menu-button" type="button" aria-pressed="false">Змейки</button>
+                    <button id="apple-category" class="menu-button" type="button" aria-pressed="false">Яблоки</button>
+                  </div>
+                  <p class="hub-intro">Нажми на ячейку, чтобы купить или выбрать облик.</p>
+                  <div id="skin-grid" class="skin-grid" aria-label="Облики"></div>
+                </div>
                 <p id="collection-message" role="status" class="collection-message"></p>
+                <button id="inventory-back" class="menu-button inventory-back" type="button" hidden>К инвентарю <span>←</span></button>
               </div>
             </aside>
             <div class="lobby-content">
               <div class="panel-content">
-                <div class="section-label">ПЕРВАЯ АРЕНА · ДЖУНГЛИ</div>
+                <div class="section-label">MEGA SNAKE</div>
                 <div class="lobby-heading">
-                  <span class="arena-number">01</span>
                   <h2 id="lobby-title">Новая игра</h2>
-                  <p>Собери 10 яблок и не столкнись со стеной или собственным хвостом.</p>
+                  <p>Джунгли · арена 01<br>Собери 10 яблок.</p>
                 </div>
                 <div class="lobby-actions">
                   <button id="play-game" class="menu-button primary" type="button">Играть <span>↗</span></button>
@@ -67,6 +81,21 @@
               </div>
             </div>
           </section>
+
+          <dialog id="skin-dialog" class="skin-dialog" aria-labelledby="skin-name" aria-describedby="skin-notice">
+            <div class="panel-content">
+              <div id="skin-kind" class="section-label"></div>
+              <h2 id="skin-name"></h2>
+              <img id="skin-preview" class="skin-preview" alt="">
+              <p id="skin-price" class="skin-price"></p>
+              <p id="skin-balance"></p>
+              <p id="skin-notice" role="status"></p>
+              <div class="skin-dialog-actions">
+                <button id="skin-action" class="menu-button" type="button">Купить</button>
+                <button id="skin-close" class="menu-button" type="button" autofocus>Закрыть</button>
+              </div>
+            </div>
+          </dialog>
 
           <section id="settings-menu" class="menu-screen settings-menu" aria-label="Настройки" hidden>
             <div class="panel-content">

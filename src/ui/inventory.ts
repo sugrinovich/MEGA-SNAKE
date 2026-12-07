@@ -1,0 +1,142 @@
+import { buySkin, saveProfile, type Profile } from '../game/profile';
+import { SKINS } from '../settings/skins';
+import snakeHeadUrl from '../characters/snake-head.png';
+import appleUrl from '../game/apple.png';
+
+type Skin = typeof SKINS[number];
+type Category = Skin['kind'];
+
+function element<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`Missing inventory element: ${id}`);
+  return found as T;
+}
+
+export function createInventory(profile: Profile, onSelect: () => void) {
+  const overview = element<HTMLDivElement>('inventory-overview');
+  const catalogue = element<HTMLDivElement>('skin-catalogue');
+  const grid = element<HTMLDivElement>('skin-grid');
+  const title = element<HTMLElement>('collection-title');
+  const message = element<HTMLElement>('collection-message');
+  const dialog = element<HTMLDialogElement>('skin-dialog');
+  const action = element<HTMLButtonElement>('skin-action');
+  const close = element<HTMLButtonElement>('skin-close');
+  const back = element<HTMLButtonElement>('inventory-back');
+  const tabs = {
+    snake: element<HTMLButtonElement>('snake-category'),
+    apple: element<HTMLButtonElement>('apple-category'),
+  };
+  let category: Category | null = null;
+  let inspected: Skin | null = null;
+
+  function persist(): void {
+    if (!saveProfile(profile)) message.textContent = 'Браузер не разрешил сохранение. Изменения доступны только в этой вкладке.';
+  }
+
+  function preview(image: HTMLImageElement, skin: Skin): void {
+    image.src = skin.kind === 'snake' ? snakeHeadUrl : appleUrl;
+    image.alt = '';
+    image.style.filter = skin.filter;
+  }
+
+  function renderDetails(): void {
+    if (!inspected) return;
+    const owned = profile.owned.includes(inspected.id);
+    const selected = profile[inspected.kind] === inspected.id;
+    element<HTMLElement>('skin-name').textContent = inspected.name;
+    element<HTMLElement>('skin-kind').textContent = inspected.kind === 'snake' ? 'ОБЛИК ЗМЕЙКИ' : 'ОБЛИК ЯБЛОКА';
+    preview(element<HTMLImageElement>('skin-preview'), inspected);
+    element<HTMLElement>('skin-price').textContent = owned ? 'Облик в коллекции' : `Цена: ${inspected.price} яблок`;
+    element<HTMLElement>('skin-balance').textContent = `У тебя: ${profile.apples} яблок`;
+    element<HTMLElement>('skin-notice').textContent = !owned && profile.apples < inspected.price
+      ? `Не хватает ${inspected.price - profile.apples} яблок. Их можно заработать на арене.`
+      : selected ? 'Этот облик уже выбран.' : owned ? 'Можно использовать в игре.' : 'После покупки облик останется в инвентаре.';
+    action.textContent = selected ? 'Выбрано' : owned ? 'Выбрать' : 'Купить';
+    action.disabled = selected || (!owned && profile.apples < inspected.price);
+  }
+
+  function openDetails(skin: Skin): void {
+    inspected = skin;
+    renderDetails();
+    dialog.showModal();
+    close.focus();
+  }
+
+  function render(): void {
+    element<HTMLElement>('wallet-value').textContent = String(profile.apples);
+    overview.hidden = category !== null;
+    catalogue.hidden = category === null;
+    back.hidden = category === null;
+    title.textContent = category === null ? 'Инвентарь' : category === 'snake' ? 'Облики змейки' : 'Облики яблока';
+    for (const kind of ['snake', 'apple'] as const) {
+      const skin = SKINS.find(s => s.id === profile[kind])!;
+      preview(element<HTMLImageElement>(`${kind}-equipped-image`), skin);
+      element<HTMLElement>(`${kind}-equipped-name`).textContent = skin.name;
+      tabs[kind].setAttribute('aria-pressed', String(category === kind));
+    }
+    grid.replaceChildren();
+    for (const skin of SKINS.filter(s => s.kind === category)) {
+      const owned = profile.owned.includes(skin.id);
+      const selected = profile[skin.kind] === skin.id;
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.id = `skin-cell-${skin.id}`;
+      cell.className = `skin-cell${owned ? '' : ' is-locked'}${selected ? ' is-equipped' : ''}`;
+      cell.setAttribute('aria-haspopup', 'dialog');
+      cell.setAttribute('aria-label', `${skin.name}. ${selected ? 'Выбрано' : owned ? 'Куплено' : `Не куплено. ${skin.price} яблок`}`);
+      const art = document.createElement('span'); art.className = 'skin-cell-art';
+      const image = document.createElement('img'); preview(image, skin); art.append(image);
+      const name = document.createElement('strong'); name.textContent = skin.name;
+      const status = document.createElement('small');
+      status.textContent = selected ? '✓ Выбрано' : owned ? 'Куплено' : `${skin.price} яблок`;
+      cell.append(art, name, status);
+      cell.addEventListener('click', () => openDetails(skin));
+      grid.append(cell);
+    }
+  }
+
+  for (const kind of ['snake', 'apple'] as const) {
+    for (const button of [tabs[kind], element<HTMLButtonElement>(`open-${kind}-skins`)]) {
+      button.addEventListener('click', () => {
+        category = kind;
+        message.textContent = '';
+        render();
+        tabs[kind].focus();
+      });
+    }
+  }
+  back.addEventListener('click', () => {
+    const previous = category;
+    category = null;
+    render();
+    if (previous) element<HTMLButtonElement>(`open-${previous}-skins`).focus();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('keydown', event => {
+    // Escape closes only the detail window, not the lobby behind it.
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  dialog.addEventListener('close', () => {
+    if (inspected) document.getElementById(`skin-cell-${inspected.id}`)?.focus();
+    inspected = null;
+  });
+  action.addEventListener('click', () => {
+    if (!inspected) return;
+    if (!profile.owned.includes(inspected.id)) {
+      if (!buySkin(profile, inspected.id)) return;
+      message.textContent = `${inspected.name}: добавлено в коллекцию.`;
+      persist();
+      render();
+      renderDetails();
+      return;
+    }
+    profile[inspected.kind] = inspected.id;
+    message.textContent = `${inspected.name}: облик выбран.`;
+    onSelect();
+    persist();
+    render();
+    dialog.close();
+  });
+
+  return { render, persist };
+}
