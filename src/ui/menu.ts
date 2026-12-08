@@ -8,7 +8,7 @@ import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
 
-type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'exit' | 'result';
+type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -29,6 +29,7 @@ export function createMenu(scene: GameScene): MenuController {
   const hud = element<HTMLDivElement>('game-hud');
   const pauseButton = element<HTMLButtonElement>('pause-button');
   const screens = {
+    pause: element<HTMLElement>('pause-menu'),
     main: element<HTMLElement>('main-menu'),
     lobby: element<HTMLElement>('lobby-menu'),
     map: element<HTMLElement>('map-menu'),
@@ -77,6 +78,7 @@ export function createMenu(scene: GameScene): MenuController {
     overlay.hidden = screen === 'game';
     hud.hidden = screen !== 'game';
     pauseButton.hidden = screen !== 'game';
+    screens.pause.hidden = screen !== 'pause';
     screens.main.hidden = screen !== 'main';
     screens.lobby.hidden = screen !== 'lobby';
     screens.map.hidden = screen !== 'map';
@@ -99,7 +101,9 @@ export function createMenu(scene: GameScene): MenuController {
   function pause(): void {
     if (screen !== 'game') return;
     scene.pauseRun();
-    openLobby(canContinue() ? 'continue' : 'new');
+    screen = 'pause';
+    render();
+    element<HTMLButtonElement>('pause-resume').focus();
   }
 
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
@@ -156,13 +160,34 @@ export function createMenu(scene: GameScene): MenuController {
     render();
     levelMap.open();
   });
+  function resume(): void {
+    if (screen !== 'pause') return;
+    scene.resumeRun();
+    screen = 'game';
+    render();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+  element<HTMLButtonElement>('pause-resume').addEventListener('click', resume);
+  element<HTMLButtonElement>('pause-exit').addEventListener('click', () => {
+    screen = 'main';
+    render();
+  });
   pauseButton.addEventListener('click', pause);
   gridInput.addEventListener('change', () => scene.setGridVisible(gridInput.checked));
 
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'Escape') return;
+    if (event.code === 'KeyP') {
+      if (event.repeat) return;
+      if (screen === 'game' || screen === 'pause') {
+        event.preventDefault();
+        if (screen === 'game') pause(); else resume();
+      }
+      return;
+    }
+    if (event.code !== 'Escape' || event.repeat) return;
     event.preventDefault();
     if (screen === 'game') pause();
+    else if (screen === 'pause') { resume(); return; }
     else if (screen === 'settings' || screen === 'map') screen = 'lobby';
     else if (screen === 'lobby' || screen === 'exit' || screen === 'result') screen = 'main';
     render();

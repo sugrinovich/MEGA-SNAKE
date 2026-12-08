@@ -15,7 +15,7 @@
           <div class="hud-score"><img id="hud-apple" alt="" aria-hidden="true"><span>ЯБЛОКИ</span><strong id="score-value">0 / 10</strong></div>
           <div id="ready-hint" class="ready-hint">WASD или стрелки — начать движение</div>
         </div>
-        <button id="pause-button" class="pause-button" type="button" hidden>Меню <span>Esc</span></button>
+        <button id="pause-button" class="pause-button" type="button" hidden>Пауза <span>P</span></button>
         <div id="menu" class="menu-overlay">
           <section id="main-menu" class="menu-screen main-menu" aria-label="Главное меню">
             <div class="menu-eyebrow">АРКАДНАЯ ИГРА</div>
@@ -110,12 +110,21 @@
             </div>
           </dialog>
 
+          <section id="pause-menu" class="menu-screen pause-menu" aria-label="Пауза" hidden>
+            <div class="panel-content">
+              <div class="section-label">MEGA SNAKE</div>
+              <h2>Пауза</h2>
+              <button id="pause-resume" class="menu-button" type="button">Продолжить <span>→</span></button>
+              <button id="pause-exit" class="menu-button" type="button">Выход <span>←</span></button>
+            </div>
+          </section>
+
           <section id="settings-menu" class="menu-screen settings-menu" aria-label="Настройки" hidden>
             <div class="panel-content">
               <div class="section-label">MEGA SNAKE</div>
               <h2>Настройки</h2>
               <label class="setting-row" for="show-grid"><span><strong>Сетка поля</strong><small>Показывать границы клеток</small></span><input id="show-grid" type="checkbox" checked></label>
-              <div class="setting-note"><strong>Управление</strong><p>WASD или стрелки — движение. Esc — открыть меню и поставить игру на паузу.</p></div>
+              <div class="setting-note"><strong>Управление</strong><p>WASD или стрелки — движение. P или Esc — пауза и продолжение.</p></div>
               <button id="back-lobby" class="menu-button quiet" type="button">Назад <span>←</span></button>
             </div>
           </section>
