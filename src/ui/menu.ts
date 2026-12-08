@@ -71,7 +71,7 @@ export function createMenu(scene: GameScene): MenuController {
     scene.restartRun();
   }
 
-  const levelMap = createLevelMap(beginLevel);
+  const levelMap = createLevelMap(beginLevel, () => profile.stars);
 
   function render(): void {
     overlay.hidden = screen === 'game';
@@ -177,7 +177,7 @@ export function createMenu(scene: GameScene): MenuController {
       readyHint.hidden = !ready;
     },
     showResult: ({ won, reason, apples }) => {
-      if (won && !rewardGranted) { profile.apples += apples; rewardGranted = true; persist(); }
+      if (won && !rewardGranted) { profile.apples += apples; profile.stars = 3; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
       resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
       resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToWin}`;

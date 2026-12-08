@@ -6,7 +6,7 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-export function createLevelMap(onPlay: () => void) {
+export function createLevelMap(onPlay: () => void, getStars: () => number) {
   const viewport = element<HTMLDivElement>('map-viewport');
   const previous = element<HTMLButtonElement>('map-prev');
   const next = element<HTMLButtonElement>('map-next');
@@ -17,6 +17,7 @@ export function createLevelMap(onPlay: () => void) {
   let lastWheelTime = -Infinity;
   let wheelDelta = 0;
 
+  const ratings: HTMLElement[] = [];
   viewport.replaceChildren();
   for (let page = 0; page < pageCount; page += 1) {
     const section = document.createElement('div');
@@ -38,7 +39,10 @@ export function createLevelMap(onPlay: () => void) {
       const number = document.createElement('strong'); number.textContent = String(level);
       const label = document.createElement('span'); label.className = 'level-node-label';
       label.textContent = playable ? 'Джунгли' : 'Закрыт';
-      button.append(number, label);
+      const stars = document.createElement('span'); stars.className = 'level-stars';
+      stars.dataset.level = String(level);
+      ratings.push(stars);
+      button.append(number, label, stars);
       if (playable) button.addEventListener('click', onPlay);
       section.append(button);
     }
@@ -90,6 +94,15 @@ export function createLevelMap(onPlay: () => void) {
 
   return {
     open(): void {
+      for (const rating of ratings) {
+        const count = Number(rating.dataset.level) === LEVEL_MAP.playableLevel ? getStars() : 0;
+        rating.replaceChildren();
+        rating.setAttribute('aria-label', `${count} из 3 звёзд`);
+        for (let i = 0; i < 3; i += 1) {
+          const star = document.createElement('span'); star.textContent = '★';
+          star.className = i < count ? 'earned' : ''; rating.append(star);
+        }
+      }
       goTo(0, false);
       viewport.focus({ preventScroll: true });
     },
