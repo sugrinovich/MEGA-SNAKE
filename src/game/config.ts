@@ -8,6 +8,7 @@ export function createGame(parent: string, scene: GameScene): Phaser.Game {
     parent,
     width: window.innerWidth,
     height: window.innerHeight,
+    render: { antialias: true, antialiasGL: true, roundPixels: false },
     backgroundColor: '#071b1c',
     scene: [scene],
     fps: { target: SNAKE_SETTINGS.renderFps, limit: SNAKE_SETTINGS.renderFps, forceSetTimeOut: false },

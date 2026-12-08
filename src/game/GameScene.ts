@@ -85,6 +85,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    const body = this.textures.get('snake-body');
+    if (!body.has('open-ends')) body.add('open-ends', 0, 32, 0, 256, 166);
     const motion = this.textures.get('snake-motion');
     if (!motion.has('tail-1')) motion.add('tail-1', 0, 1086, 230, 543, 220);
     this.animationTime = 0;
@@ -345,7 +347,7 @@ export class GameScene extends Phaser.Scene {
         y: interpolate(a.y, b.y, c.y, d.y, t) + dx / length * wave });
     }
     while (this.bodySprites.length < positions.length - 2) {
-      this.bodySprites.push(this.add.rope(0, 0, 'snake-body').setDepth(2));
+      this.bodySprites.push(this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2));
     }
     const fitRope = (rope: Phaser.GameObjects.Rope, points: Cell[], width: number) => {
       const scale = cellSize * width / rope.frame.height;
