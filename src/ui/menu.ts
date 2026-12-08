@@ -76,7 +76,8 @@ export function createMenu(scene: GameScene): MenuController {
 
   function render(): void {
     overlay.hidden = screen === 'game';
-    hud.hidden = screen !== 'game';
+    overlay.classList.toggle('is-paused', screen === 'pause');
+    hud.hidden = screen !== 'game' && screen !== 'pause';
     pauseButton.hidden = screen !== 'game';
     screens.pause.hidden = screen !== 'pause';
     screens.main.hidden = screen !== 'main';
