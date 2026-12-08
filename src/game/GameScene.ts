@@ -349,20 +349,35 @@ export class GameScene extends Phaser.Scene {
     while (this.bodySprites.length < positions.length - 2) {
       this.bodySprites.push(this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2));
     }
-    const fitRope = (rope: Phaser.GameObjects.Rope, points: Cell[], width: number) => {
+    const fitRope = (rope: Phaser.GameObjects.Rope, start: number, end: number, width: number) => {
+      const points = curve.slice(start, end);
       const scale = cellSize * width / rope.frame.height;
       rope.setScale(scale);
       rope.setPoints(points.map(point => ({ x: point.x / scale, y: point.y / scale })));
       rope.setColors(this.snakeTint);
+      rope.updateVertices();
+      // Use the same tangent on both sides of each seam, rather than
+      // letting every piece calculate a different end-cap angle.
+      for (let local = 0; local < points.length; local += 1) {
+        const global = start + local;
+        const before = curve[Math.max(0, global - 1)];
+        const after = curve[Math.min(curve.length - 1, global + 1)];
+        const dx = after.x - before.x, dy = after.y - before.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const half = cellSize * width / (2 * scale);
+        const nx = dy / length * half, ny = -dx / length * half;
+        const x = points[local].x / scale, y = points[local].y / scale;
+        rope.vertices.set([x + nx, y + ny, x - nx, y - ny], local * 4);
+      }
     };
     for (let index = 0; index < this.bodySprites.length; index += 1) {
       // A small overlap hides transparent sprite margins without separating the curve.
       const start = Math.max(0, index * samplesPerCell - 2);
       const end = Math.min(curve.length, (index + 1) * samplesPerCell + 3);
-      fitRope(this.bodySprites[index], curve.slice(start, end), SNAKE_SETTINGS.bodyWidth);
+      fitRope(this.bodySprites[index], start, end, SNAKE_SETTINGS.bodyWidth);
     }
     const tailStart = (positions.length - 2) * samplesPerCell;
-    fitRope(this.tailSprite, curve.slice(Math.max(0, tailStart - 2)), SNAKE_SETTINGS.bodyWidth);
+    fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth * SNAKE_SETTINGS.tailWidthCorrection);
 
     const head = positions[0];
     this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
