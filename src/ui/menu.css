@@ -67,7 +67,7 @@ button { font: inherit; }
 .main-menu > .menu-eyebrow { color: #fff3d5; text-align: center; }
 .main-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 490px);
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
   align-items: center;
   gap: clamp(16px, 4vw, 64px);
   width: min(100%, 1150px);
@@ -86,7 +86,7 @@ button { font: inherit; }
   text-shadow: 0 5px 0 #78380f, 0 10px 16px #4d2108;
 }
 .brand-block h1 span { color: #ffe078; }
-.main-actions { height: clamp(520px, 85dvh, 720px); }
+.main-actions { height: 480px; }
 .main-actions .panel-content { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .panel-heading { margin: 0 0 10px; color: #62320f; font-size: 28px; text-align: center; letter-spacing: .06em; }
 
@@ -229,7 +229,7 @@ button { font: inherit; }
   .main-content { grid-template-columns: 1fr; gap: 12px; }
   .brand-snake { width: 72px; }
   .brand-block h1 { font-size: 58px; }
-  .main-actions { width: min(100%, 490px); height: 540px; margin: 0 auto; }
+  .main-actions { width: min(100%, 420px); height: 480px; margin: 0 auto; }
 }
 @media (max-width: 480px) {
   .main-menu { padding: 12px; }
