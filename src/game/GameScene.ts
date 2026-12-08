@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import snakeBodyUrl from '../characters/snake-body.png';
-import snakeTailUrl from '../characters/snake-tail.png';
+import snakeMotionUrl from '../characters/snake-motion.png';
 import appleUrl from './apple.png';
 import jungleUrl from '../ui/assets/wood-bg.png';
 import panelUrl from '../ui/assets/panel.png';
@@ -58,6 +58,7 @@ export class GameScene extends Phaser.Scene {
   private gridVisible = true;
   private applesCollected = 0;
   private timeSinceStep = 0;
+  private animationTime = 0;
   private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
   private snakeTint = 0xffffff;
   private appleTint = 0xffffff;
@@ -65,10 +66,9 @@ export class GameScene extends Phaser.Scene {
   private arenaFrame!: Phaser.GameObjects.Image;
   private boardGraphics!: Phaser.GameObjects.Graphics;
   private glowGraphics!: Phaser.GameObjects.Graphics;
-  private snakeGraphics!: Phaser.GameObjects.Graphics;
   private headSprite!: Phaser.GameObjects.Image;
-  private bodySprites: Phaser.GameObjects.Image[] = [];
-  private tailSprite!: Phaser.GameObjects.Image;
+  private bodySprites: Phaser.GameObjects.Rope[] = [];
+  private tailSprite!: Phaser.GameObjects.Rope;
   private appleSprite!: Phaser.GameObjects.Image;
 
   constructor(private readonly callbacks: GameSceneCallbacks) {
@@ -80,11 +80,14 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', panelUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
-    if (!this.textures.exists('snake-tail')) this.load.image('snake-tail', snakeTailUrl);
+    if (!this.textures.exists('snake-motion')) this.load.image('snake-motion', snakeMotionUrl);
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
   }
 
   create(): void {
+    const motion = this.textures.get('snake-motion');
+    if (!motion.has('tail-1')) motion.add('tail-1', 0, 1086, 230, 543, 220);
+    this.animationTime = 0;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
@@ -120,9 +123,8 @@ export class GameScene extends Phaser.Scene {
     this.boardGraphics = this.add.graphics();
     this.drawBoard();
     this.glowGraphics = this.add.graphics();
-    this.snakeGraphics = this.add.graphics();
     this.bodySprites = [];
-    this.tailSprite = this.add.image(0, 0, 'snake-tail').setDepth(2);
+    this.tailSprite = this.add.rope(0, 0, 'snake-motion', 'tail-1').setDepth(2);
     this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.updateSpriteSizes();
@@ -145,6 +147,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.status !== 'playing' || !this.callbacks.isGameActive()) return;
 
+    this.animationTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
     // A hidden tab or slow frame must not move the snake several cells at once.
     this.timeSinceStep += Math.min(delta, SNAKE_SETTINGS.stepMs);
     if (this.timeSinceStep >= SNAKE_SETTINGS.stepMs) {
@@ -275,10 +278,6 @@ export class GameScene extends Phaser.Scene {
 
   private updateSpriteSizes(): void {
     this.headSprite.setDisplaySize(this.layout.cellSize * 1.45, this.layout.cellSize * 1.45);
-    this.bodySprites.forEach((sprite) => sprite.setDisplaySize(
-      this.layout.cellSize * SNAKE_SETTINGS.bodyLength, this.layout.cellSize * SNAKE_SETTINGS.bodyWidth,
-    ));
-    this.tailSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * SNAKE_SETTINGS.bodyWidth);
     this.appleSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2);
   }
 
@@ -313,7 +312,6 @@ export class GameScene extends Phaser.Scene {
 
   private drawPieces(progress = 1): void {
     const { x: boardX, y: boardY, cellSize } = this.layout;
-    this.snakeGraphics.clear();
     this.glowGraphics.clear();
     const positions = this.snake.map((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
@@ -325,39 +323,44 @@ export class GameScene extends Phaser.Scene {
       };
     });
 
-    // Draw the whole outline first, then the fill. Round joins seal every bend.
-    const tintColor = (color: number): number => {
-      const channel = (shift: number) => Math.round(((color >> shift) & 255) * ((this.snakeTint >> shift) & 255) / 255);
-      return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+    // Every piece is sampled from one curve: bends and the travelling wave
+    // share endpoints, so the tail cannot drift away from the body.
+    const samplesPerCell = 12;
+    const curve: Cell[] = [];
+    const interpolate = (a: number, b: number, c: number, d: number, t: number) =>
+      0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+        + (-a + 3 * b - 3 * c + d) * t * t * t);
+    for (let step = 0; step <= (positions.length - 1) * samplesPerCell; step += 1) {
+      const distance = step / samplesPerCell;
+      const index = Math.min(Math.floor(distance), positions.length - 2);
+      const t = distance - index;
+      const a = positions[Math.max(0, index - 1)];
+      const b = positions[index], c = positions[index + 1];
+      const d = positions[Math.min(positions.length - 1, index + 2)];
+      const dx = c.x - b.x, dy = c.y - b.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const wave = Math.sin(this.animationTime / 180 - distance * 1.8)
+        * cellSize * 0.055 * Math.min(1, distance);
+      curve.push({ x: interpolate(a.x, b.x, c.x, d.x, t) - dy / length * wave,
+        y: interpolate(a.y, b.y, c.y, d.y, t) + dx / length * wave });
+    }
+    while (this.bodySprites.length < positions.length - 2) {
+      this.bodySprites.push(this.add.rope(0, 0, 'snake-body').setDepth(2));
+    }
+    const fitRope = (rope: Phaser.GameObjects.Rope, points: Cell[], width: number) => {
+      const scale = cellSize * width / rope.frame.height;
+      rope.setScale(scale);
+      rope.setPoints(points.map(point => ({ x: point.x / scale, y: point.y / scale })));
+      rope.setColors(this.snakeTint);
     };
-    for (const [width, color] of [
-      [SNAKE_SETTINGS.connectorWidth + 0.1, 0x063b35],
-      [SNAKE_SETTINGS.connectorWidth, 0x0b9f72],
-    ]) {
-      this.snakeGraphics.lineStyle(cellSize * width, tintColor(color));
-      this.snakeGraphics.fillStyle(tintColor(color));
-      for (let index = 0; index < positions.length - 1; index += 1) {
-        const from = positions[index];
-        const to = positions[index + 1];
-        this.snakeGraphics.lineBetween(from.x, from.y, to.x, to.y);
-        this.snakeGraphics.fillCircle(from.x, from.y, cellSize * width / 2);
-      }
-      const end = positions.at(-1)!;
-      this.snakeGraphics.fillCircle(end.x, end.y, cellSize * width / 2);
+    for (let index = 0; index < this.bodySprites.length; index += 1) {
+      // A small overlap hides transparent sprite margins without separating the curve.
+      const start = Math.max(0, index * samplesPerCell - 2);
+      const end = Math.min(curve.length, (index + 1) * samplesPerCell + 3);
+      fitRope(this.bodySprites[index], curve.slice(start, end), SNAKE_SETTINGS.bodyWidth);
     }
-
-    while (this.bodySprites.length < this.snake.length - 2) {
-      const sprite = this.add.image(0, 0, 'snake-body').setTint(this.snakeTint).setDisplaySize(cellSize * SNAKE_SETTINGS.bodyLength, cellSize * SNAKE_SETTINGS.bodyWidth);
-      sprite.setDepth(2);
-      this.bodySprites.push(sprite);
-    }
-    for (let index = 1; index < positions.length - 1; index += 1) {
-      const sprite = this.bodySprites[index - 1];
-      const towardHead = positions[index - 1];
-      const towardTail = positions[index + 1];
-      sprite.setPosition(positions[index].x, positions[index].y);
-      sprite.setRotation(Math.atan2(towardHead.y - towardTail.y, towardHead.x - towardTail.x));
-    }
+    const tailStart = (positions.length - 2) * samplesPerCell;
+    fitRope(this.tailSprite, curve.slice(Math.max(0, tailStart - 2)), SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
     this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
@@ -368,11 +371,6 @@ export class GameScene extends Phaser.Scene {
     const targetAngle = Math.atan2(this.direction.y, this.direction.x);
     const turn = Math.atan2(Math.sin(targetAngle - previousAngle), Math.cos(targetAngle - previousAngle));
     this.headSprite.setRotation(previousAngle + turn * progress);
-
-    const tail = positions.at(-1)!;
-    const beforeTail = positions[positions.length - 2];
-    this.tailSprite.setPosition(tail.x, tail.y);
-    this.tailSprite.setRotation(Math.atan2(tail.y - beforeTail.y, tail.x - beforeTail.x));
 
     this.appleSprite.setVisible(this.apple !== null);
     if (this.apple) {
@@ -388,8 +386,8 @@ export class GameScene extends Phaser.Scene {
     this.appleTint = appleTint;
     if (!this.headSprite) return;
     this.headSprite.setTint(snakeTint);
-    this.tailSprite.setTint(snakeTint);
-    this.bodySprites.forEach(sprite => sprite.setTint(snakeTint));
+    this.tailSprite.setColors(snakeTint);
+    this.bodySprites.forEach(sprite => sprite.setColors(snakeTint));
     this.appleSprite.setTint(appleTint);
   }
 

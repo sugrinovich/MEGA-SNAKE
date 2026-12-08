@@ -7,8 +7,6 @@ export const SNAKE_SETTINGS = {
   stepMs: 150,
   renderFps: 60,
   bodyWidth: 0.78,
-  bodyLength: 1.2,
-  connectorWidth: 0.54,
   startingLength: 3,
   applesToWin: 10,
 } as const;
