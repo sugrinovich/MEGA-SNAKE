@@ -92,13 +92,14 @@ button { font: inherit; }
 
 .lobby-menu {
   display: grid;
-  grid-template-columns: minmax(0, 860px) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 700px) minmax(300px, 360px);
   justify-content: center;
   align-items: start;
+  align-content: safe center;
   gap: 20px;
   padding: 16px;
 }
-.skin-hub, .lobby-content { height: clamp(660px, calc(100dvh - 32px), 800px); }
+.skin-hub, .lobby-content { height: 640px; }
 .lobby-content .panel-content { inset-inline: 15%; }
 .section-label { color: #9a531a; font-size: 11px; font-weight: 800; line-height: 1.5; letter-spacing: .06em; }
 .skin-hub h2, .lobby-content h2, .settings-menu h2, .exit-menu h2, .result-menu h2 {
@@ -120,8 +121,8 @@ button { font: inherit; }
   align-items: center;
   gap: 24px;
   width: 100%;
-  min-height: 156px;
-  padding: 32px 12%;
+  min-height: 136px;
+  padding: 26px 12%;
   border: 0;
   border-radius: 36px;
   color: #542910;
@@ -130,7 +131,7 @@ button { font: inherit; }
   cursor: pointer;
   transition: filter 120ms ease;
 }
-.equipment-card > img { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
+.equipment-card > img { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }
 .equipment-card > span { display: grid; gap: 6px; min-width: 0; }
 .equipment-card small { color: #895321; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .equipment-card strong { font-size: 21px; }
@@ -221,7 +222,7 @@ button { font: inherit; }
 
 @media (max-width: 960px) {
   .lobby-menu { grid-template-columns: minmax(0, 700px); gap: 16px; }
-  .skin-hub { height: 740px; }
+  .skin-hub { height: 660px; }
   .lobby-content { width: min(100%, 420px); height: 600px; justify-self: center; }
 }
 @media (max-width: 800px) {
