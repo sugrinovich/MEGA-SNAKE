@@ -7,7 +7,7 @@ button { font: inherit; }
   color: #4a2612;
   background: #a95615 url('./assets/wood-bg.png') center / cover no-repeat;
 }
-.menu-overlay.is-paused {
+.menu-overlay.is-game-overlay {
   z-index: 3;
   background: rgb(12 27 17 / 38%);
   -webkit-backdrop-filter: blur(8px);
@@ -264,3 +264,16 @@ button { font: inherit; }
 .pause-menu { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 24px)); height: min(400px, calc(100% - 24px)); background: transparent url('./assets/panel.png') center / 100% 100% no-repeat; overflow: hidden; }
 .pause-menu h2 { margin: 8px 0 16px; color: #542910; font-size: 32px; }
 .pause-menu .menu-button + .menu-button { margin-top: 14px; }
+
+.result-menu {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 24px));
+  height: min(540px, calc(100% - 24px));
+}
+.result-menu h2 { margin: 10px 0; font-size: 26px; }
+.result-menu p { margin: 10px 0; font-size: 14px; }
+.result-menu .result-score { margin: 12px 0; gap: 3px; }
+.result-menu .result-score strong { font-size: 28px; }
+.result-menu .result-actions { gap: 10px; }
+.result-menu .menu-button { min-height: 56px; font-size: 15px; }
