@@ -152,8 +152,9 @@ export function createMenu(scene: GameScene): MenuController {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   element<HTMLButtonElement>('result-main').addEventListener('click', () => {
-    screen = 'main';
+    screen = 'map';
     render();
+    levelMap.open();
   });
   pauseButton.addEventListener('click', pause);
   gridInput.addEventListener('change', () => scene.setGridVisible(gridInput.checked));
@@ -181,8 +182,9 @@ export function createMenu(scene: GameScene): MenuController {
       resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
       resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
       resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToWin}`;
-      screen = 'result';
+      screen = won ? 'map' : 'result';
       render();
+      if (won) levelMap.open();
     },
   };
 }

@@ -1,3 +1,4 @@
+import levelButtonUrl from './assets/level-button.png';
 import { LEVEL_MAP } from '../settings/levels';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -42,7 +43,10 @@ export function createLevelMap(onPlay: () => void, getStars: () => number) {
       const stars = document.createElement('span'); stars.className = 'level-stars';
       stars.dataset.level = String(level);
       ratings.push(stars);
-      button.append(number, label, stars);
+      const artwork = document.createElement('img');
+      artwork.src = levelButtonUrl; artwork.alt = ''; artwork.className = 'level-node-art';
+      artwork.draggable = false;
+      button.append(artwork, number, label, stars);
       if (playable) button.addEventListener('click', onPlay);
       section.append(button);
     }
