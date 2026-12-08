@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SNAKE_SETTINGS } from '../settings/snake';
 import { GameScene } from './GameScene';
 
 export function createGame(parent: string, scene: GameScene): Phaser.Game {
@@ -9,6 +10,7 @@ export function createGame(parent: string, scene: GameScene): Phaser.Game {
     height: window.innerHeight,
     backgroundColor: '#071b1c',
     scene: [scene],
+    fps: { target: SNAKE_SETTINGS.renderFps, limit: SNAKE_SETTINGS.renderFps, forceSetTimeOut: false },
     scale: {
       mode: Phaser.Scale.RESIZE,
     },

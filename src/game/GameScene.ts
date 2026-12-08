@@ -276,9 +276,9 @@ export class GameScene extends Phaser.Scene {
   private updateSpriteSizes(): void {
     this.headSprite.setDisplaySize(this.layout.cellSize * 1.45, this.layout.cellSize * 1.45);
     this.bodySprites.forEach((sprite) => sprite.setDisplaySize(
-      this.layout.cellSize * 1.2, this.layout.cellSize * 1.3,
+      this.layout.cellSize * SNAKE_SETTINGS.bodyLength, this.layout.cellSize * SNAKE_SETTINGS.bodyWidth,
     ));
-    this.tailSprite.setDisplaySize(this.layout.cellSize * 1.35, this.layout.cellSize * 1.2);
+    this.tailSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * SNAKE_SETTINGS.bodyWidth);
     this.appleSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2);
   }
 
@@ -325,15 +325,29 @@ export class GameScene extends Phaser.Scene {
       };
     });
 
-    for (let index = 0; index < positions.length - 1; index += 1) {
-      const from = positions[index];
-      const to = positions[index + 1];
-      this.snakeGraphics.lineStyle(cellSize * 0.78, 0x063b35).lineBetween(from.x, from.y, to.x, to.y);
-      this.snakeGraphics.lineStyle(cellSize * 0.62, 0x0b9f72).lineBetween(from.x, from.y, to.x, to.y);
+    // Draw the whole outline first, then the fill. Round joins seal every bend.
+    const tintColor = (color: number): number => {
+      const channel = (shift: number) => Math.round(((color >> shift) & 255) * ((this.snakeTint >> shift) & 255) / 255);
+      return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+    };
+    for (const [width, color] of [
+      [SNAKE_SETTINGS.connectorWidth + 0.1, 0x063b35],
+      [SNAKE_SETTINGS.connectorWidth, 0x0b9f72],
+    ]) {
+      this.snakeGraphics.lineStyle(cellSize * width, tintColor(color));
+      this.snakeGraphics.fillStyle(tintColor(color));
+      for (let index = 0; index < positions.length - 1; index += 1) {
+        const from = positions[index];
+        const to = positions[index + 1];
+        this.snakeGraphics.lineBetween(from.x, from.y, to.x, to.y);
+        this.snakeGraphics.fillCircle(from.x, from.y, cellSize * width / 2);
+      }
+      const end = positions.at(-1)!;
+      this.snakeGraphics.fillCircle(end.x, end.y, cellSize * width / 2);
     }
 
     while (this.bodySprites.length < this.snake.length - 2) {
-      const sprite = this.add.image(0, 0, 'snake-body').setTint(this.snakeTint).setDisplaySize(cellSize * 1.2, cellSize * 1.3);
+      const sprite = this.add.image(0, 0, 'snake-body').setTint(this.snakeTint).setDisplaySize(cellSize * SNAKE_SETTINGS.bodyLength, cellSize * SNAKE_SETTINGS.bodyWidth);
       sprite.setDepth(2);
       this.bodySprites.push(sprite);
     }
@@ -348,7 +362,12 @@ export class GameScene extends Phaser.Scene {
     const head = positions[0];
     this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
     this.headSprite.setPosition(head.x, head.y);
-    this.headSprite.setRotation(Math.atan2(this.direction.y, this.direction.x));
+    const previousHead = this.previousSnake[0];
+    const previousNeck = this.previousSnake[1];
+    const previousAngle = Math.atan2(previousHead.y - previousNeck.y, previousHead.x - previousNeck.x);
+    const targetAngle = Math.atan2(this.direction.y, this.direction.x);
+    const turn = Math.atan2(Math.sin(targetAngle - previousAngle), Math.cos(targetAngle - previousAngle));
+    this.headSprite.setRotation(previousAngle + turn * progress);
 
     const tail = positions.at(-1)!;
     const beforeTail = positions[positions.length - 2];
