@@ -12,7 +12,7 @@ import mobUrl from '../characters/jungle-beetle.png';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
-type GameStatus = 'ready' | 'playing' | 'paused' | 'won' | 'lost';
+type GameStatus = 'ready' | 'playing' | 'celebrating' | 'paused' | 'won' | 'lost';
 type BoardLayout = { x: number; y: number; cellSize: number };
 
 export type GameResult = { won: boolean; reason: string; apples: number };
@@ -56,7 +56,8 @@ export class GameScene extends Phaser.Scene {
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
   private status: GameStatus = 'ready';
-  private statusBeforePause: 'ready' | 'playing' = 'ready';
+  private statusBeforePause: 'ready' | 'playing' | 'celebrating' = 'ready';
+  private victoryTime = 0;
   private gridVisible = true;
   private applesCollected = 0;
   private timeSinceStep = 0;
@@ -94,6 +95,7 @@ export class GameScene extends Phaser.Scene {
     if (!body.has('open-ends')) body.add('open-ends', 0, 32, 0, 256, 166);
     this.animationTime = 0;
     this.glowTime = 0;
+    this.victoryTime = 0;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
@@ -154,8 +156,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.callbacks.isGameActive() || (this.status !== 'playing' && this.status !== 'ready')) return;
+    if (!this.callbacks.isGameActive() || !['playing', 'ready', 'celebrating'].includes(this.status)) return;
     this.glowTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    if (this.status === 'celebrating') {
+      this.victoryTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+      this.drawPieces(Math.min(1, this.victoryTime / SNAKE_SETTINGS.stepMs));
+      if (this.victoryTime >= TRAINING_SETTINGS.victoryDelayMs) {
+        this.finish('won', 'Заряженная голова победила жука');
+      }
+      return;
+    }
     if (this.status === 'ready') {
       this.drawPieces();
       return;
@@ -234,10 +244,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (hitMob) {
-      this.drawPieces();
-      this.mob.defeat();
-      this.chargeGraphics.clear();
-      this.finish('won', 'Заряженная голова победила жука');
+      this.status = 'celebrating';
+      this.victoryTime = 0;
+      this.mob.defeat(this.glowTime);
+      this.drawPieces(0);
       return;
     }
     if (this.apple === null && !this.isCharged()) this.spawnApple();
@@ -314,8 +324,11 @@ export class GameScene extends Phaser.Scene {
     this.updateLayout();
     this.updateSpriteSizes();
     this.drawBoard();
-    this.drawPieces(this.status === 'playing' || this.status === 'paused'
-      ? this.timeSinceStep / SNAKE_SETTINGS.stepMs : 1);
+    const celebrating = this.status === 'celebrating'
+      || (this.status === 'paused' && this.statusBeforePause === 'celebrating');
+    this.drawPieces(celebrating ? Math.min(1, this.victoryTime / SNAKE_SETTINGS.stepMs)
+      : this.status === 'playing' || this.status === 'paused'
+        ? this.timeSinceStep / SNAKE_SETTINGS.stepMs : 1);
   }
 
   private updateSpriteSizes(): void {
@@ -486,7 +499,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   pauseRun(): void {
-    if (this.status !== 'ready' && this.status !== 'playing') return;
+    if (this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating') return;
     this.statusBeforePause = this.status;
     this.status = 'paused';
   }

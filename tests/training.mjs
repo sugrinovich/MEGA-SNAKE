@@ -22,12 +22,13 @@ export default {
    this.input = {keyboard:{on(){},off(){}}};
    this.events = {once(){}};
    this.scene = {restart(){}};
- }}, Math:{Between:()=>0}, Scenes:{Events:{SHUTDOWN:'shutdown'}}
+ }}, Math:{Between:()=>0}, TintModes:{FILL:1,MULTIPLY:0}, Scenes:{Events:{SHUTDOWN:'shutdown'}}
 };`);
 const modules = new Map();
 function moduleUrl(path) {
   if (modules.has(path)) return modules.get(path);
   let code = stripTypeScriptTypes(readFileSync(path, 'utf8'), { mode: 'transform' });
+  code = code.replace(/import\s+['"][^'"]+\.css['"];?/g, '');
   code = code.replace(/from\s+(['"])([^'"]+)\1/g, (_, quote, specifier) => {
     const url = specifier === 'phaser' ? phaser : specifier.endsWith('.png')
       ? dataUrl('export default "sprite.png";')
@@ -78,11 +79,28 @@ test('10th apple charges instead of winning; charge and mob survive reload; hit 
   assert.equal(restored.scene.isCharged(),true);
   restored.scene.resumeRun();
   restored.scene.step();
+  assert.equal(restored.scene.status,'celebrating');
+  assert.equal(restored.results.length,0);
+  const stoppedSnake = structuredClone(restored.scene.snake);
+  for(let i=0;i<6;i++) restored.scene.update(0,170);
+  assert.equal(restored.results.length,0);
+  assert.deepEqual(restored.scene.snake,stoppedSnake);
+  assert.equal(restored.scene.mob.sprite.setVisibleArgs[0],false);
+  restored.scene.pauseRun();
+  const deathTime=restored.scene.victoryTime;
+  restored.scene.update(0,5000);
+  assert.equal(restored.scene.victoryTime,deathTime);
+  assert.equal(restored.results.length,0);
+  restored.scene.resumeRun();
+  for(let i=0;i<7;i++) restored.scene.update(0,170);
   assert.equal(restored.results.length,1);
   assert.equal(restored.results[0].won,true);
   assert.equal(loadRun(),null);
   restored.scene.update(0,170);
   assert.equal(restored.results.length,1);
+  restored.scene.restartRun();restored.scene.create();
+  assert.equal(restored.scene.victoryTime,0);
+  assert.equal(restored.scene.mob.defeatedAt,null);
 });
 
 test('uncharged hit loses, retry clears charge, mob blocks apple placement',()=>{
@@ -133,4 +151,48 @@ test('legacy saves migrate without placing mob on snake; invalid new states reje
   almostCharged(scene);scene.step();
   const charged=loadRun();
   saveRun({...charged,apple:{x:2,y:2}});assert.equal(loadRun(),null);
+});
+
+test('victory opens result with 3 staggered stars; map requires click; reward is not duplicated',async()=>{
+  storage.clear();
+  class Element {
+    children=[];handlers={};style={};dataset={};clientWidth=1000;scrollLeft=0;
+    classList={toggle(){}};
+    addEventListener(name,handler){this.handlers[name]=handler;}
+    setAttribute(){}
+    replaceChildren(){this.children=[];}
+    append(...nodes){this.children.push(...nodes);}
+    focus(){document.activeElement=this;}
+    blur(){}
+    click(){this.handlers.click?.();}
+    scrollTo(options){this.scrollLeft=options.left;}
+  }
+  const elements=new Map([...readFileSync('index.html','utf8').matchAll(/id="([^"]+)"/g)]
+    .map(match=>[match[1],new Element()]));
+  globalThis.HTMLElement=Element;
+  globalThis.document={getElementById:id=>elements.get(id),createElement:()=>new Element(),activeElement:null};
+  globalThis.window={addEventListener(){},matchMedia:()=>({matches:false})};
+  const {createMenu}=await import(moduleUrl(resolve('src/ui/menu.ts')));
+  const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
+  const {scene}=game();
+  const menu=createMenu(scene);
+  const won={won:true,reason:'Жук побеждён',apples:10};
+  menu.showResult(won);
+  assert.equal(elements.get('result-menu').hidden,false);
+  assert.equal(elements.get('map-menu').hidden,true);
+  assert.equal(elements.get('result-title').textContent,'Раунд пройден!');
+  const stars=elements.get('result-stars');
+  assert.equal(stars.hidden,false);
+  assert.deepEqual(stars.children.map(s=>s.style.animationDelay),['250ms','700ms','1150ms']);
+  menu.showResult(won);
+  assert.equal(loadProfile().apples,10);
+  assert.equal(loadProfile().stars,3);
+  elements.get('result-main').click();
+  assert.equal(elements.get('map-menu').hidden,false);
+  assert.equal(elements.get('result-menu').hidden,true);
+  elements.get('result-restart').click();
+  menu.showResult({won:false,reason:'Стена',apples:2});
+  assert.equal(stars.hidden,true);
+  assert.equal(stars.children.length,0);
+  assert.equal(loadProfile().apples,10);
 });

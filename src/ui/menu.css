@@ -277,3 +277,23 @@ button { font: inherit; }
 .result-menu .result-score strong { font-size: 28px; }
 .result-menu .result-actions { gap: 10px; }
 .result-menu .menu-button { min-height: 56px; font-size: 15px; }
+.result-menu.is-victory { height: min(600px, calc(100% - 24px)); }
+.result-menu.is-victory .panel-content { inset: 17% 15% 9%; }
+.result-stars { display: flex; justify-content: center; gap: 12px; margin: 4px 0 8px; }
+.result-stars span {
+  display: inline-block;
+  color: #ffc830;
+  font-size: 48px;
+  line-height: 1.1;
+  -webkit-text-stroke: 1px #a96313;
+  text-shadow: 0 3px 0 #9a5012, 0 0 14px #ffcf6899;
+  animation: award-star 500ms cubic-bezier(.2,.8,.3,1.3) both;
+}
+@keyframes award-star {
+  0% { opacity: 0; transform: translateY(-18px) scale(1.7) rotate(-18deg); }
+  70% { opacity: 1; transform: translateY(2px) scale(.9) rotate(4deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-stars span { animation: none; }
+}

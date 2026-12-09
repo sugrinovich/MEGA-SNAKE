@@ -44,6 +44,7 @@ export function createMenu(scene: GameScene): MenuController {
   const scoreValue = element<HTMLElement>('score-value');
   const trainingGoal = element<HTMLElement>('training-goal');
   const resultTitle = element<HTMLElement>('result-title');
+  const resultStars = element<HTMLElement>('result-stars');
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
   element<HTMLImageElement>('brand-snake').src = snakeHeadUrl;
@@ -208,12 +209,24 @@ export function createMenu(scene: GameScene): MenuController {
     },
     showResult: ({ won, reason, apples }) => {
       if (won && !rewardGranted) { profile.apples += apples; profile.stars = 3; rewardGranted = true; persist(); }
-      resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
+      resultTitle.textContent = won ? 'Раунд пройден!' : 'Попытка окончена';
+      resultStars.hidden = !won;
+      screens.result.classList.toggle('is-victory', won);
+      resultStars.replaceChildren();
+      if (won) {
+        for (let i = 0; i < 3; i += 1) {
+          const star = document.createElement('span');
+          star.textContent = '★';
+          star.setAttribute('aria-hidden', 'true');
+          star.style.animationDelay = `${250 + i * 450}ms`;
+          resultStars.append(star);
+        }
+      }
       resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
       resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
-      screen = won ? 'map' : 'result';
+      screen = 'result';
       render();
-      if (won) levelMap.open();
+      element<HTMLButtonElement>('result-main').focus({ preventScroll: true });
     },
   };
 }
