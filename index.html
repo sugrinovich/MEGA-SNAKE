@@ -12,7 +12,12 @@
         <div id="game" aria-label="Игровое поле Mega Snake"></div>
         <div id="game-hud" class="game-hud" hidden>
           <div class="hud-title"><span>ОБУЧЕНИЕ · 01</span><strong id="training-goal">Собери яблоки</strong></div>
-          <div class="hud-score"><img id="hud-apple" alt="" aria-hidden="true"><span>ЗАРЯД ГОЛОВЫ</span><strong id="score-value">0 / 10</strong></div>
+          <div class="hud-score">
+            <div id="charge-meter" class="charge-meter" role="progressbar" aria-label="Заряд головы" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+              <svg class="charge-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 5 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>
+              <div id="charge-segments" class="charge-segments" aria-hidden="true"></div>
+            </div>
+          </div>
           <div id="ready-hint" class="ready-hint">WASD или стрелки — движение. Собери 10 яблок для атаки жука. Без заряда жук опасен!</div>
         </div>
         <button id="pause-button" class="pause-button" type="button" hidden>Пауза <span>P</span></button>

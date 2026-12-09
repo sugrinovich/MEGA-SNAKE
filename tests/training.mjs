@@ -157,7 +157,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   storage.clear();
   class Element {
     children=[];handlers={};style={};dataset={};clientWidth=1000;scrollLeft=0;
-    classList={toggle(){}};
+    classes=new Set();
+    classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};
     addEventListener(name,handler){this.handlers[name]=handler;}
     setAttribute(){}
     replaceChildren(){this.children=[];}
@@ -176,6 +177,16 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  const cells=elements.get('charge-segments').children;
+  assert.equal(cells.length,10);
+  menu.setScore(7);
+  assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,7);
+  menu.setScore(10);
+  assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,10);
+  assert.equal(elements.get('charge-meter').classes.has('is-charged'),true);
+  menu.setScore(0);
+  assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,0);
+  assert.equal(elements.get('charge-meter').classes.has('is-charged'),false);
   const won={won:true,reason:'Жук побеждён',apples:10};
   menu.showResult(won);
   assert.equal(elements.get('result-menu').hidden,false);

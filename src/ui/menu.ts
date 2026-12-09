@@ -6,7 +6,6 @@ import { createLevelMap } from './levelMap';
 import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
-import appleUrl from '../game/apple.png';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -41,14 +40,22 @@ export function createMenu(scene: GameScene): MenuController {
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
-  const scoreValue = element<HTMLElement>('score-value');
+  const chargeMeter = element<HTMLElement>('charge-meter');
+  const chargeSegments = element<HTMLElement>('charge-segments');
+  chargeMeter.setAttribute('aria-valuemax', String(SNAKE_SETTINGS.applesToCharge));
+  chargeSegments.replaceChildren();
+  const chargeCells = Array.from({ length: SNAKE_SETTINGS.applesToCharge }, () => {
+    const cell = document.createElement('span');
+    cell.className = 'charge-cell';
+    chargeSegments.append(cell);
+    return cell;
+  });
   const trainingGoal = element<HTMLElement>('training-goal');
   const resultTitle = element<HTMLElement>('result-title');
   const resultStars = element<HTMLElement>('result-stars');
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
   element<HTMLImageElement>('brand-snake').src = snakeHeadUrl;
-  element<HTMLImageElement>('hud-apple').src = appleUrl;
 
   const profile = loadProfile();
   function applySkins(): void {
@@ -201,7 +208,11 @@ export function createMenu(scene: GameScene): MenuController {
     isPlaying: () => screen === 'game',
     setScore: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;
-      scoreValue.textContent = charged ? 'Готов!' : `${score} / ${SNAKE_SETTINGS.applesToCharge}`;
+      const charge = Math.max(0, Math.min(score, SNAKE_SETTINGS.applesToCharge));
+      chargeMeter.setAttribute('aria-valuenow', String(charge));
+      chargeMeter.setAttribute('aria-valuetext', charged ? 'Голова заряжена' : `${charge} из ${SNAKE_SETTINGS.applesToCharge}`);
+      chargeMeter.classList.toggle('is-charged', charged);
+      chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
       trainingGoal.textContent = charged ? 'Атакуй жука' : 'Собери яблоки';
     },
     setReady: (ready) => {
@@ -211,7 +222,6 @@ export function createMenu(scene: GameScene): MenuController {
       if (won && !rewardGranted) { profile.apples += apples; profile.stars = 3; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Раунд пройден!' : 'Попытка окончена';
       resultStars.hidden = !won;
-      screens.result.classList.toggle('is-victory', won);
       resultStars.replaceChildren();
       if (won) {
         for (let i = 0; i < 3; i += 1) {
