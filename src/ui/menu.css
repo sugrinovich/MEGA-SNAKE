@@ -221,14 +221,14 @@ button { font: inherit; }
 .hud-title span, .hud-score span { color: #9b5c1f; font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .06em; }
 .hud-title strong, .hud-score strong { color: #542910; font-size: 18px; line-height: 1.2; }
 .hud-title { text-align: center; justify-items: center; }
-.hud-score { width: 328px; padding: 14px 40px; }
+.hud-score { --charge-size: 52px; width: 328px; height: 84px; padding: 16px; }
 .charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; }
-.charge-emblem { position: relative; width: 52px; height: 48px; isolation: isolate; }
+.charge-emblem { position: relative; width: var(--charge-size); height: var(--charge-size); isolation: isolate; }
 .charge-head { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(.7); }
 .charge-head-lit { filter: none; clip-path: inset(var(--charge-cutoff) 0 0); transition: clip-path 450ms ease; }
 .charge-emblem::before { content: ''; position: absolute; inset: -10px; z-index: -1; border-radius: 50%; background: radial-gradient(circle, #fff6a6, #ffc33699 40%, transparent 70%); opacity: calc(var(--charge-strength) * .65); transition: opacity 450ms; }
-.charge-segments { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: center; gap: 4px; height: 36px; min-width: 0; }
-.charge-cell { min-width: 0; height: 32px; border: 1px solid #8c602d; border-radius: 75% 12% 75% 12%; background: linear-gradient(135deg, #b89763, #76522f); box-shadow: inset 1px 1px 1px #eed8a577; transition: background 180ms, box-shadow 180ms; }
+.charge-segments { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: center; gap: 4px; height: var(--charge-size); min-width: 0; }
+.charge-cell { min-width: 0; height: 100%; border: 1px solid #8c602d; border-radius: 75% 12% 75% 12%; background: linear-gradient(135deg, #b89763, #76522f); box-shadow: inset 1px 1px 1px #eed8a577; transition: background 180ms, box-shadow 180ms; }
 .charge-cell.is-filled { border-color: #4b7126; background: linear-gradient(135deg, #d0e989, #77ac3a 45%, #467325); box-shadow: inset 1px 1px 1px #ecffc3; }
 .is-charged .charge-cell.is-filled { border-color: #ad751a; background: linear-gradient(135deg, #fff5bd, #efc248 45%, #c4891d); box-shadow: 0 0 6px #ffd46c, inset 0 1px 0 #fff1a1; }
 .is-charged .charge-emblem::before { animation: ability-glow 900ms ease-in-out infinite alternate; }
@@ -241,7 +241,7 @@ button { font: inherit; }
 .game-hud.is-paused .charge-emblem *, .game-hud.is-paused .charge-emblem::before { animation-play-state: paused; }
 .ready-hint { position: absolute; top: 96px; left: 50%; width: min(480px, calc(100% - 32px)); padding: 30px 56px; font-size: 14px; font-weight: 800; line-height: 1.4; text-align: center; transform: translateX(-50%); }
 .pause-button { position: absolute; z-index: 2; top: 16px; right: 16px; min-height: 76px; padding: 20px 30px; font-size: 16px; }
-.pause-button span { font-size: 12px; }
+.pause-button kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 3px 6px; border: 2px solid #b07823; border-radius: 6px; background: #fff0ba; color: #542910; box-shadow: 0 2px 0 #865014; font-family: inherit; font-size: 16px; font-weight: 800; line-height: 1; }
 
 @media (max-width: 960px) {
   .lobby-menu { grid-template-columns: minmax(0, 700px); gap: 16px; }
@@ -271,13 +271,11 @@ button { font: inherit; }
   .hud-title, .hud-score { min-width: 104px; height: 60px; padding: 15px 18px; }
   .hud-title span, .hud-score span { font-size: 8px; }
   .hud-title strong, .hud-score strong { font-size: 12px; }
-  .hud-score { width: 176px; padding: 12px 22px; }
+  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px; }
   .charge-meter { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
-  .charge-emblem { width: 36px; height: 36px; }
-  .charge-segments { gap: 2px; height: 24px; }
-  .charge-cell { height: 24px; }
+  .charge-segments { gap: 2px; }
   .pause-button { top: 6px; right: 6px; min-height: 60px; padding: 18px; font-size: 12px; }
-  .pause-button span { display: none; }
+  .pause-button kbd { min-width: 22px; height: 24px; font-size: 13px; }
   .ready-hint { top: 70px; padding: 26px 42px; font-size: 12px; }
 }
 
