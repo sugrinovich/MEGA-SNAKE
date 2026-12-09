@@ -4,7 +4,7 @@ import snakeHeadUrl from '../characters/snake-head.png';
 import snakeBodyUrl from '../characters/snake-body.png';
 import appleUrl from './apple.png';
 import jungleUrl from '../ui/assets/wood-bg.png';
-import panelUrl from '../ui/assets/panel.png';
+import arenaUrl from './arena.png';
 import { loadRun, saveRun } from './savedRun';
 
 type Cell = { x: number; y: number };
@@ -77,7 +77,7 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
-    if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', panelUrl);
+    if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
@@ -294,25 +294,21 @@ export class GameScene extends Phaser.Scene {
     const board = this.boardGraphics;
     board.clear();
     this.arenaBackdrop.setDisplaySize(this.scale.width, this.scale.height);
-    this.arenaFrame.setPosition(boardX + boardWidth / 2, boardY + boardHeight / 2 - 8).setDisplaySize(boardWidth + 52, boardHeight + 72);
+    // Keep the illustrated stone rim outside the playable cells.
+    const border = cellSize * 0.5;
+    this.arenaFrame.setPosition(boardX + boardWidth / 2, boardY + boardHeight / 2)
+      .setDisplaySize(boardWidth + border * 2, boardHeight + border * 2);
 
-    board.lineStyle(2, 0x61380f, 0.8).strokeRect(boardX - 12, boardY - 12, boardWidth + 24, boardHeight + 24);
-    board.fillStyle(0x536b3c).fillRect(boardX, boardY, boardWidth, boardHeight);
     if (this.gridVisible) {
-      for (let y = 0; y < rows; y += 1) {
-        for (let x = 0; x < columns; x += 1) {
-          if ((x + y) % 2 === 0) continue;
-          board.fillStyle(0x607a46).fillRect(boardX + x * cellSize, boardY + y * cellSize, cellSize, cellSize);
-        }
+      board.lineStyle(1, 0xffe4af, 0.13);
+      for (let x = 1; x < columns; x += 1) {
+        board.lineBetween(boardX + x * cellSize, boardY, boardX + x * cellSize, boardY + boardHeight);
+      }
+      for (let y = 1; y < rows; y += 1) {
+        board.lineBetween(boardX, boardY + y * cellSize, boardX + boardWidth, boardY + y * cellSize);
       }
     }
-    board.lineStyle(4, 0xd8af58).strokeRect(boardX, boardY, boardWidth, boardHeight);
-    const marker = Math.max(14, cellSize * 0.7);
-    board.lineStyle(5, 0xf3d28e);
-    board.lineBetween(boardX, boardY, boardX + marker, boardY);
-    board.lineBetween(boardX, boardY, boardX, boardY + marker);
-    board.lineBetween(boardX + boardWidth, boardY + boardHeight, boardX + boardWidth - marker, boardY + boardHeight);
-    board.lineBetween(boardX + boardWidth, boardY + boardHeight, boardX + boardWidth, boardY + boardHeight - marker);
+    board.lineStyle(2, 0xf0cf89, 0.8).strokeRect(boardX, boardY, boardWidth, boardHeight);
   }
 
   private drawPieces(progress = 1): void {

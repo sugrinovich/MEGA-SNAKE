@@ -1,0 +1,3 @@
+Generated with built-in imagegen, 2026-12-09.
+
+Game asset: top-down rectangular jungle snake arena background, landscape 16:9. Polished hand-painted cartoon matching gold wood jungle menu. Center 90 percent is quiet flat warm muted brown earth with very subtle sandy texture, low contrast, no obstacles, no objects or plants in central playable area, no grid. Thin decorative border confined to outermost 4 percent: smooth ancient stone edging, small moss patches, tiny roots, leaves in corners only. Rectangular straight inner boundary, no perspective distortion. Emerald snake and red apples must stand out strongly on earth. No text no numbers no characters no UI no glow. Sharp clean illustration.
