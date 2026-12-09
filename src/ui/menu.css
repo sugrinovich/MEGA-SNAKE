@@ -222,7 +222,7 @@ button { font: inherit; }
 .hud-title strong, .hud-score strong { color: #542910; font-size: 18px; line-height: 1.2; }
 .hud-title { text-align: center; justify-items: center; }
 .hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px; }
-.charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; }
+.charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; }
 .charge-emblem { position: relative; width: var(--charge-size); height: var(--charge-size); isolation: isolate; }
 .charge-head { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(.7); }
 .charge-head-lit { filter: none; clip-path: inset(var(--charge-cutoff) 0 0); transition: clip-path 450ms ease; }
