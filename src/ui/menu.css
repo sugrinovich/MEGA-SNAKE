@@ -63,6 +63,8 @@ button { font: inherit; }
 .panel-content > :last-child { margin-bottom: 0; }
 
 .main-menu { padding: 24px; }
+.menu-snake-canvas { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.main-menu > .menu-eyebrow, .main-content { position: relative; z-index: 1; }
 .menu-eyebrow {
   color: #9a531a;
   font-size: 11px;
@@ -81,7 +83,7 @@ button { font: inherit; }
   margin: 0 auto;
 }
 .brand-block { text-align: center; }
-.brand-snake { width: clamp(90px, 11vw, 155px); height: auto; filter: drop-shadow(0 12px 10px #4f270e); }
+.brand-snake { width: clamp(90px, 11vw, 155px); aspect-ratio: 1; margin: 0 auto; }
 .brand-block h1 {
   margin: 12px 0;
   color: #fff1cb;
