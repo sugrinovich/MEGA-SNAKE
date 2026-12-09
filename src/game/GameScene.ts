@@ -12,7 +12,7 @@ import mobUrl from '../characters/jungle-beetle.png';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
-type GameStatus = 'ready' | 'playing' | 'celebrating' | 'paused' | 'won' | 'lost';
+type GameStatus = 'ready' | 'playing' | 'celebrating' | 'dying' | 'paused' | 'won' | 'lost';
 type BoardLayout = { x: number; y: number; cellSize: number };
 
 export type GameResult = { won: boolean; reason: string; apples: number };
@@ -56,7 +56,9 @@ export class GameScene extends Phaser.Scene {
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
   private status: GameStatus = 'ready';
-  private statusBeforePause: 'ready' | 'playing' | 'celebrating' = 'ready';
+  private statusBeforePause: 'ready' | 'playing' | 'celebrating' | 'dying' = 'ready';
+  private deathTime = 0;
+  private deathReason = '';
   private victoryTime = 0;
   private gridVisible = true;
   private applesCollected = 0;
@@ -96,6 +98,8 @@ export class GameScene extends Phaser.Scene {
     this.animationTime = 0;
     this.glowTime = 0;
     this.victoryTime = 0;
+    this.deathTime = 0;
+    this.deathReason = '';
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
@@ -156,8 +160,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.callbacks.isGameActive() || !['playing', 'ready', 'celebrating'].includes(this.status)) return;
+    if (!this.callbacks.isGameActive() || !['playing', 'ready', 'celebrating', 'dying'].includes(this.status)) return;
     this.glowTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    if (this.status === 'dying') {
+      this.deathTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+      this.drawPieces();
+      if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) this.finish('lost', this.deathReason);
+      return;
+    }
     if (this.status === 'celebrating') {
       this.victoryTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / SNAKE_SETTINGS.stepMs));
@@ -216,20 +226,20 @@ export class GameScene extends Phaser.Scene {
     const head = this.snake[0];
     const next = { x: head.x + this.direction.x, y: head.y + this.direction.y };
     if (!this.isInsideBoard(next)) {
-      this.finish('lost', 'Вы столкнулись со стеной');
+      this.beginDeath('Вы столкнулись со стеной');
       return;
     }
 
     const ateApple = this.apple !== null && sameCell(next, this.apple);
     const occupied = ateApple ? this.snake : this.snake.slice(0, -1);
     if (occupied.some((segment) => sameCell(segment, next))) {
-      this.finish('lost', 'Вы столкнулись с хвостом');
+      this.beginDeath('Вы столкнулись с хвостом');
       return;
     }
 
     const hitMob = sameCell(next, this.mob.cell);
     if (hitMob && !this.isCharged()) {
-      this.finish('lost', 'Для атаки жука сначала соберите 10 яблок');
+      this.beginDeath('Для атаки жука сначала соберите 10 яблок');
       return;
     }
 
@@ -256,6 +266,17 @@ export class GameScene extends Phaser.Scene {
 
   private isCharged(): boolean {
     return this.applesCollected >= SNAKE_SETTINGS.applesToCharge;
+  }
+
+  private beginDeath(reason: string): void {
+    this.status = 'dying';
+    this.deathReason = reason;
+    this.deathTime = 0;
+    this.turnQueue = [];
+    this.previousSnake = this.snake.map(segment => ({ ...segment }));
+    this.runAvailable = false;
+    saveRun(null);
+    this.drawPieces();
   }
 
   private findMobCell(): Cell {
@@ -363,6 +384,11 @@ export class GameScene extends Phaser.Scene {
 
   private drawPieces(progress = 1): void {
     const { x: boardX, y: boardY, cellSize } = this.layout;
+    const dying = this.deathReason !== '';
+    const deathProgress = Math.min(1, this.deathTime / SNAKE_SETTINGS.deathAnimationMs);
+    const alpha = dying ? 1 - Math.max(0, (deathProgress - 0.2) / 0.8) : 1;
+    const tint = dying && deathProgress < 0.2 ? 0xff9090 : this.snakeTint;
+    const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
     this.mob.draw(this.glowTime, this.layout);
@@ -371,8 +397,8 @@ export class GameScene extends Phaser.Scene {
       const x = previous.x + (segment.x - previous.x) * progress;
       const y = previous.y + (segment.y - previous.y) * progress;
       return {
-        x: boardX + (x + 0.5) * cellSize,
-        y: boardY + (y + 0.5) * cellSize,
+        x: boardX + (x + 0.5) * cellSize - this.direction.x * recoil,
+        y: boardY + (y + 0.5) * cellSize - this.direction.y * recoil,
       };
     });
 
@@ -406,7 +432,8 @@ export class GameScene extends Phaser.Scene {
       const scale = cellSize * width / rope.frame.height;
       rope.setScale(scale);
       rope.setPoints(points.map(point => ({ x: point.x / scale, y: point.y / scale })));
-      rope.setColors(this.snakeTint);
+      rope.setColors(tint);
+      rope.setAlpha(alpha);
       rope.updateVertices();
       // Use the same tangent on both sides of each seam, rather than
       // letting every piece calculate a different end-cap angle.
@@ -435,8 +462,21 @@ export class GameScene extends Phaser.Scene {
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
-    this.drawGlow(head.x, head.y, cellSize * (this.isCharged() ? 1.8 : 1.2), this.isCharged() ? 0xffdc55 : 0x91fbc0, 0);
-    if (this.isCharged()) this.drawCharge(head.x, head.y, cellSize);
+    if (!dying) {
+      this.drawGlow(head.x, head.y, cellSize * (this.isCharged() ? 1.8 : 1.2), this.isCharged() ? 0xffdc55 : 0x91fbc0, 0);
+      if (this.isCharged()) this.drawCharge(head.x, head.y, cellSize);
+    } else {
+      const x = head.x + this.direction.x * cellSize * 0.45;
+      const y = head.y + this.direction.y * cellSize * 0.45;
+      for (let i = 0; i < 8; i += 1) {
+        const angle = i * Math.PI / 4;
+        const radius = cellSize * (0.15 + deathProgress * 0.8);
+        this.chargeGraphics.lineStyle(Math.max(1, cellSize * 0.045), 0xffd19a, 1 - deathProgress)
+          .lineBetween(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius,
+            x + Math.cos(angle) * (radius + cellSize * 0.12), y + Math.sin(angle) * (radius + cellSize * 0.12));
+      }
+    }
+    this.headSprite.setTint(tint).setAlpha(alpha);
     this.headSprite.setPosition(head.x, head.y);
     const previousHead = this.previousSnake[0];
     const previousNeck = this.previousSnake[1];
@@ -499,7 +539,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   pauseRun(): void {
-    if (this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating') return;
+    if (this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating' && this.status !== 'dying') return;
     this.statusBeforePause = this.status;
     this.status = 'paused';
   }

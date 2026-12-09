@@ -109,6 +109,9 @@ test('uncharged hit loses, retry clears charge, mob blocks apple placement',()=>
   scene.status='playing';
   scene.snake=[{x:20,y:8},{x:19,y:8},{x:18,y:8}];
   scene.step();
+  assert.equal(scene.status,'dying');
+  assert.equal(results.length,0);
+  for(let i=0;i<9;i++) scene.update(0,170);
   assert.equal(results[0].won,false);
   assert.match(results[0].reason,/10 яблок/);
   scene.restartRun();scene.create();
@@ -134,8 +137,45 @@ test('pause freezes snake, idle animation and sparks; walls remain lethal when c
   scene.resumeRun();
   scene.snake=Array.from({length:13},(_,i)=>({x:27-i,y:8}));
   scene.step();
+  assert.equal(results.length,0);
+  for(let i=0;i<9;i++) scene.update(0,170);
   assert.equal(results[0].won,false);
   assert.match(results[0].reason,/стеной/);
+});
+
+test('self collision animates before defeat, pauses, ignores turns and resets on retry',()=>{
+  storage.clear();
+  const {scene,results}=game();
+  scene.status='playing';
+  scene.snake=[{x:9,y:8},{x:9,y:9},{x:10,y:9},{x:10,y:8},{x:11,y:8}];
+  scene.direction={x:1,y:0};
+  scene.step();
+  assert.equal(scene.status,'dying');
+  assert.equal(loadRun(),null);
+  const snake=structuredClone(scene.snake);
+  scene.onKeyDown({code:'ArrowUp',preventDefault(){}});
+  assert.equal(scene.turnQueue.length,0);
+  for(let i=0;i<4;i++) scene.update(0,170);
+  assert.equal(results.length,0);
+  const alpha=scene.headSprite.setAlphaArgs[0];
+  assert.ok(alpha>0 && alpha<1);
+  assert.equal(scene.tailSprite.setAlphaArgs[0],alpha);
+  scene.pauseRun();
+  const elapsed=scene.deathTime;
+  scene.update(0,5000);
+  assert.equal(scene.deathTime,elapsed);
+  scene.resumeRun();
+  for(let i=0;i<5;i++) scene.update(0,170);
+  assert.deepEqual(scene.snake,snake);
+  assert.equal(results.length,1);
+  assert.match(results[0].reason,/хвостом/);
+  assert.equal(scene.headSprite.setAlphaArgs[0],0);
+  scene.update(0,170);
+  assert.equal(results.length,1);
+  scene.restartRun();scene.create();
+  assert.equal(scene.deathReason,'');
+  assert.equal(scene.headSprite.setAlphaArgs[0],1);
+  assert.equal(scene.tailSprite.setAlphaArgs[0],1);
 });
 
 test('legacy saves migrate without placing mob on snake; invalid new states rejected',()=>{
