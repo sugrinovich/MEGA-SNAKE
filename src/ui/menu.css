@@ -221,8 +221,8 @@ button { font: inherit; }
 .hud-title span, .hud-score span { color: #9b5c1f; font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .06em; }
 .hud-title strong, .hud-score strong { color: #542910; font-size: 18px; line-height: 1.2; }
 .hud-title { text-align: center; justify-items: center; }
-.hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px; }
-.charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
+.hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px 16px 10px; }
+.charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; }
 .charge-emblem { position: relative; width: var(--charge-size); height: var(--charge-size); isolation: isolate; }
 .charge-head { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(.7); }
 .charge-head-lit { filter: none; clip-path: inset(var(--charge-cutoff) 0 0); transition: clip-path 450ms ease; }
@@ -271,7 +271,7 @@ button { font: inherit; }
   .hud-title, .hud-score { min-width: 104px; height: 60px; padding: 15px 18px; }
   .hud-title span, .hud-score span { font-size: 8px; }
   .hud-title strong, .hud-score strong { font-size: 12px; }
-  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px 22px; }
+  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px 22px 12px 10px; }
   .charge-meter { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
   .charge-segments { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
   .charge-cell { height: 22px; }
