@@ -387,7 +387,7 @@ export class GameScene extends Phaser.Scene {
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
-    this.drawGlow(head.x, head.y, cellSize * 0.82, 0x91fbc0, 0);
+    this.drawGlow(head.x, head.y, cellSize * 1.2, 0x91fbc0, 0);
     this.headSprite.setPosition(head.x, head.y);
     const previousHead = this.previousSnake[0];
     const previousNeck = this.previousSnake[1];
@@ -400,7 +400,7 @@ export class GameScene extends Phaser.Scene {
     if (this.apple) {
       const x = boardX + (this.apple.x + 0.5) * cellSize;
       const y = boardY + (this.apple.y + 0.5) * cellSize;
-      this.drawGlow(x, y, cellSize * 0.9, 0xffb366, Math.PI * 0.7);
+      this.drawGlow(x, y, cellSize * 1.35, 0xffb366, Math.PI * 0.7);
       this.appleSprite.setPosition(x, y);
     }
   }
@@ -411,7 +411,7 @@ export class GameScene extends Phaser.Scene {
     // Nested low-opacity layers form a soft falloff instead of a hard disc.
     for (let layer = 0; layer < SNAKE_SETTINGS.glowLayers; layer += 1) {
       const t = layer / SNAKE_SETTINGS.glowLayers;
-      const alpha = (0.003 + t * 0.018) * (0.7 + pulse * 0.6);
+      const alpha = (0.006 + t * 0.028) * (0.7 + pulse * 0.6);
       this.glowGraphics.fillStyle(color, alpha).fillCircle(x, y, size * (1 - t * 0.85));
     }
   }
