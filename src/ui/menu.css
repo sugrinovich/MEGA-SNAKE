@@ -284,7 +284,7 @@ button { font: inherit; }
   height: auto;
   max-height: calc(100% - 24px);
 }
-.result-menu .panel-content { position: relative; inset: auto; padding: 78px 15% 30px; max-height: calc(100dvh - 24px); text-align: center; }
+.result-menu .panel-content { position: relative; inset: auto; padding: 78px 15%; max-height: calc(100dvh - 24px); text-align: center; }
 .result-menu h2 { margin: 10px 0; font-size: 26px; }
 .result-menu p { margin: 10px 0; font-size: 14px; }
 .result-menu .result-score { margin: 12px 0; gap: 3px; }
