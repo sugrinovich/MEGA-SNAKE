@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import snakeBodyUrl from '../characters/snake-body.png';
-import snakeMotionUrl from '../characters/snake-motion.png';
 import appleUrl from './apple.png';
 import jungleUrl from '../ui/assets/wood-bg.png';
 import panelUrl from '../ui/assets/panel.png';
@@ -80,15 +79,12 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', panelUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
-    if (!this.textures.exists('snake-motion')) this.load.image('snake-motion', snakeMotionUrl);
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
   }
 
   create(): void {
     const body = this.textures.get('snake-body');
     if (!body.has('open-ends')) body.add('open-ends', 0, 32, 0, 256, 166);
-    const motion = this.textures.get('snake-motion');
-    if (!motion.has('tail-1')) motion.add('tail-1', 0, 1086, 230, 543, 220);
     this.animationTime = 0;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
@@ -126,7 +122,7 @@ export class GameScene extends Phaser.Scene {
     this.drawBoard();
     this.glowGraphics = this.add.graphics();
     this.bodySprites = [];
-    this.tailSprite = this.add.rope(0, 0, 'snake-motion', 'tail-1').setDepth(2);
+    this.tailSprite = this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2);
     this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.updateSpriteSizes();
@@ -349,6 +345,7 @@ export class GameScene extends Phaser.Scene {
     while (this.bodySprites.length < positions.length - 2) {
       this.bodySprites.push(this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2));
     }
+    const tailStart = (positions.length - 2) * samplesPerCell;
     const fitRope = (rope: Phaser.GameObjects.Rope, start: number, end: number, width: number) => {
       const points = curve.slice(start, end);
       const scale = cellSize * width / rope.frame.height;
@@ -364,7 +361,11 @@ export class GameScene extends Phaser.Scene {
         const after = curve[Math.min(curve.length - 1, global + 1)];
         const dx = after.x - before.x, dy = after.y - before.y;
         const length = Math.hypot(dx, dy) || 1;
-        const half = cellSize * width / (2 * scale);
+        // All pieces share the same width function, including their overlap.
+        // Smoothstep leaves no sudden shoulder where the tail begins.
+        const t = Math.max(0, Math.min(1, (global - tailStart) / samplesPerCell));
+        const taper = 1 - t * t * (3 - 2 * t);
+        const half = cellSize * width * taper / (2 * scale);
         const nx = dy / length * half, ny = -dx / length * half;
         const x = points[local].x / scale, y = points[local].y / scale;
         rope.vertices.set([x + nx, y + ny, x - nx, y - ny], local * 4);
@@ -376,8 +377,7 @@ export class GameScene extends Phaser.Scene {
       const end = Math.min(curve.length, (index + 1) * samplesPerCell + 3);
       fitRope(this.bodySprites[index], start, end, SNAKE_SETTINGS.bodyWidth);
     }
-    const tailStart = (positions.length - 2) * samplesPerCell;
-    fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth * SNAKE_SETTINGS.tailWidthCorrection);
+    fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
     this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
