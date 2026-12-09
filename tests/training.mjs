@@ -156,7 +156,7 @@ test('legacy saves migrate without placing mob on snake; invalid new states reje
 test('victory opens result with 3 staggered stars; map requires click; reward is not duplicated',async()=>{
   storage.clear();
   class Element {
-    children=[];handlers={};style={};dataset={};clientWidth=1000;scrollLeft=0;
+    children=[];handlers={};style={setProperty(name,value){this[name]=value;}};dataset={};clientWidth=1000;scrollLeft=0;
     classes=new Set();
     classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};
     addEventListener(name,handler){this.handlers[name]=handler;}
@@ -180,11 +180,14 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const cells=elements.get('charge-segments').children;
   assert.equal(cells.length,10);
   menu.setScore(7);
+  assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'30%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,7);
   menu.setScore(10);
+  assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'0%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,10);
   assert.equal(elements.get('charge-meter').classes.has('is-charged'),true);
   menu.setScore(0);
+  assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'100%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,0);
   assert.equal(elements.get('charge-meter').classes.has('is-charged'),false);
   const won={won:true,reason:'Жук побеждён',apples:10};

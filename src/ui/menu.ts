@@ -6,6 +6,7 @@ import { createLevelMap } from './levelMap';
 import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
+import chargeAbilityUrl from './assets/charged-head.png';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -42,7 +43,8 @@ export function createMenu(scene: GameScene): MenuController {
   const readyHint = element<HTMLDivElement>('ready-hint');
   const chargeMeter = element<HTMLElement>('charge-meter');
   const chargeHead = element<HTMLImageElement>('charge-head');
-  chargeHead.src = snakeHeadUrl;
+  chargeHead.src = chargeAbilityUrl;
+  element<HTMLImageElement>('charge-head-lit').src = chargeAbilityUrl;
   const chargeSegments = element<HTMLElement>('charge-segments');
   chargeMeter.setAttribute('aria-valuemax', String(SNAKE_SETTINGS.applesToCharge));
   chargeSegments.replaceChildren();
@@ -62,7 +64,6 @@ export function createMenu(scene: GameScene): MenuController {
   const profile = loadProfile();
   function applySkins(): void {
     const snakeSkin = SKINS.find(s => s.id === profile.snake)!;
-    chargeHead.style.filter = snakeSkin.filter;
     scene.setSkins(snakeSkin.tint, SKINS.find(s => s.id === profile.apple)!.tint);
   }
   const inventory = createInventory(profile, applySkins);
@@ -91,6 +92,7 @@ export function createMenu(scene: GameScene): MenuController {
     overlay.hidden = screen === 'game';
     overlay.classList.toggle('is-game-overlay', screen === 'pause' || screen === 'result');
     hud.hidden = screen !== 'game' && screen !== 'pause' && screen !== 'result';
+    hud.classList.toggle('is-paused', screen !== 'game');
     pauseButton.hidden = screen !== 'game';
     screens.pause.hidden = screen !== 'pause';
     screens.main.hidden = screen !== 'main';
@@ -216,6 +218,8 @@ export function createMenu(scene: GameScene): MenuController {
       chargeMeter.setAttribute('aria-valuenow', String(charge));
       chargeMeter.setAttribute('aria-valuetext', charged ? 'Голова заряжена' : `${charge} из ${SNAKE_SETTINGS.applesToCharge}`);
       chargeMeter.classList.toggle('is-charged', charged);
+      chargeMeter.style.setProperty('--charge-cutoff', `${100 - charge / SNAKE_SETTINGS.applesToCharge * 100}%`);
+      chargeMeter.style.setProperty('--charge-strength', String(charge / SNAKE_SETTINGS.applesToCharge));
       chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
       trainingGoal.textContent = charged ? 'Атакуй жука' : 'Собери яблоки';
     },
