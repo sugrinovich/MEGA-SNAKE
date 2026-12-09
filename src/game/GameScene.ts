@@ -58,6 +58,7 @@ export class GameScene extends Phaser.Scene {
   private applesCollected = 0;
   private timeSinceStep = 0;
   private animationTime = 0;
+  private glowTime = 0;
   private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
   private snakeTint = 0xffffff;
   private appleTint = 0xffffff;
@@ -86,6 +87,7 @@ export class GameScene extends Phaser.Scene {
     const body = this.textures.get('snake-body');
     if (!body.has('open-ends')) body.add('open-ends', 0, 32, 0, 256, 166);
     this.animationTime = 0;
+    this.glowTime = 0;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
@@ -143,7 +145,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.status !== 'playing' || !this.callbacks.isGameActive()) return;
+    if (!this.callbacks.isGameActive() || (this.status !== 'playing' && this.status !== 'ready')) return;
+    this.glowTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    if (this.status === 'ready') {
+      this.drawPieces();
+      return;
+    }
 
     this.animationTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
     // A hidden tab or slow frame must not move the snake several cells at once.
@@ -380,7 +387,7 @@ export class GameScene extends Phaser.Scene {
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
-    this.glowGraphics.fillStyle(0x91fbc0, 0.2).fillCircle(head.x, head.y, cellSize * 0.65);
+    this.drawGlow(head.x, head.y, cellSize * 0.82, 0x91fbc0, 0);
     this.headSprite.setPosition(head.x, head.y);
     const previousHead = this.previousSnake[0];
     const previousNeck = this.previousSnake[1];
@@ -393,8 +400,19 @@ export class GameScene extends Phaser.Scene {
     if (this.apple) {
       const x = boardX + (this.apple.x + 0.5) * cellSize;
       const y = boardY + (this.apple.y + 0.5) * cellSize;
-      this.glowGraphics.fillStyle(0xff795d, 0.28).fillCircle(x, y, cellSize * 0.72);
+      this.drawGlow(x, y, cellSize * 0.9, 0xffb366, Math.PI * 0.7);
       this.appleSprite.setPosition(x, y);
+    }
+  }
+
+  private drawGlow(x: number, y: number, radius: number, color: number, phase: number): void {
+    const pulse = (1 + Math.sin(this.glowTime * Math.PI * 2 / SNAKE_SETTINGS.glowPeriodMs + phase)) / 2;
+    const size = radius * (0.88 + pulse * 0.24);
+    // Nested low-opacity layers form a soft falloff instead of a hard disc.
+    for (let layer = 0; layer < SNAKE_SETTINGS.glowLayers; layer += 1) {
+      const t = layer / SNAKE_SETTINGS.glowLayers;
+      const alpha = (0.003 + t * 0.018) * (0.7 + pulse * 0.6);
+      this.glowGraphics.fillStyle(color, alpha).fillCircle(x, y, size * (1 - t * 0.85));
     }
   }
 

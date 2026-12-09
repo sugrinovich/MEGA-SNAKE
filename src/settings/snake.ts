@@ -7,6 +7,8 @@ export const SNAKE_SETTINGS = {
   stepMs: 150,
   renderFps: 60,
   bodyWidth: 0.78,
+  glowPeriodMs: 1800,
+  glowLayers: 18,
   startingLength: 3,
   applesToWin: 10,
 } as const;
