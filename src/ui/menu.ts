@@ -41,6 +41,8 @@ export function createMenu(scene: GameScene): MenuController {
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
   const chargeMeter = element<HTMLElement>('charge-meter');
+  const chargeHead = element<HTMLImageElement>('charge-head');
+  chargeHead.src = snakeHeadUrl;
   const chargeSegments = element<HTMLElement>('charge-segments');
   chargeMeter.setAttribute('aria-valuemax', String(SNAKE_SETTINGS.applesToCharge));
   chargeSegments.replaceChildren();
@@ -59,7 +61,9 @@ export function createMenu(scene: GameScene): MenuController {
 
   const profile = loadProfile();
   function applySkins(): void {
-    scene.setSkins(SKINS.find(s => s.id === profile.snake)!.tint, SKINS.find(s => s.id === profile.apple)!.tint);
+    const snakeSkin = SKINS.find(s => s.id === profile.snake)!;
+    chargeHead.style.filter = snakeSkin.filter;
+    scene.setSkins(snakeSkin.tint, SKINS.find(s => s.id === profile.apple)!.tint);
   }
   const inventory = createInventory(profile, applySkins);
   const persist = inventory.persist;
