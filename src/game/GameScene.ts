@@ -258,13 +258,14 @@ export class GameScene extends Phaser.Scene {
   private updateLayout(): void {
     const { columns, rows, sidePadding, topPadding, bottomPadding } = SNAKE_SETTINGS;
     const { width, height } = this.scale;
-    const side = Math.min(sidePadding, Math.floor(width * 0.04));
-    const top = Math.min(topPadding, Math.floor(height * 0.18));
-    const bottom = Math.min(bottomPadding, Math.floor(height * 0.04));
-    const cellSize = Math.max(1, Math.floor(Math.min(
+    const density = width / this.scale.displaySize.width;
+    const side = Math.min(sidePadding * density, Math.floor(width * 0.04));
+    const top = Math.min(topPadding * density, Math.floor(height * 0.18));
+    const bottom = Math.min(bottomPadding * density, Math.floor(height * 0.04));
+    const cellSize = density * Math.max(1, Math.floor(Math.min(
       (width - side * 2) / columns,
       (height - top - bottom) / rows,
-    )));
+    ) / density));
     const boardHeight = rows * cellSize;
     this.layout = {
       x: Math.floor((width - columns * cellSize) / 2),
