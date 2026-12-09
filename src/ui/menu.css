@@ -63,8 +63,6 @@ button { font: inherit; }
 .panel-content > :last-child { margin-bottom: 0; }
 
 .main-menu { padding: 24px; }
-.menu-snake-canvas { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.main-menu > .menu-eyebrow, .main-content { position: relative; z-index: 1; }
 .menu-eyebrow {
   color: #9a531a;
   font-size: 11px;
@@ -83,7 +81,7 @@ button { font: inherit; }
   margin: 0 auto;
 }
 .brand-block { text-align: center; }
-.brand-snake { width: clamp(90px, 11vw, 155px); aspect-ratio: 1; margin: 0 auto; }
+.brand-snake { width: clamp(90px, 11vw, 155px); height: auto; filter: drop-shadow(0 12px 10px #4f270e); }
 .brand-block h1 {
   margin: 12px 0;
   color: #fff1cb;
@@ -219,18 +217,18 @@ button { font: inherit; }
 
 .game-hud { position: absolute; z-index: 1; inset: 0; display: flex; align-items: flex-start; gap: 12px; padding: 16px; pointer-events: none; }
 .hud-title, .hud-score, .ready-hint { color: #5a2f11; background: transparent url('./assets/button.png') center / 100% 100% no-repeat; }
-.hud-title, .hud-score { position: relative; display: grid; align-content: center; gap: 3px; min-width: 160px; height: 76px; padding: 18px 28px; }
+.hud-title, .hud-score { position: relative; display: grid; align-content: center; gap: 3px; min-width: 160px; height: 84px; padding: 18px 28px; }
 .hud-title span, .hud-score span { color: #9b5c1f; font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .06em; }
 .hud-title strong, .hud-score strong { color: #542910; font-size: 18px; line-height: 1.2; }
 .hud-title { text-align: center; justify-items: center; }
-.hud-score { --charge-size: 52px; width: 328px; height: 84px; padding: 16px; }
+.hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px; }
 .charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; }
 .charge-emblem { position: relative; width: var(--charge-size); height: var(--charge-size); isolation: isolate; }
 .charge-head { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(.7); }
 .charge-head-lit { filter: none; clip-path: inset(var(--charge-cutoff) 0 0); transition: clip-path 450ms ease; }
 .charge-emblem::before { content: ''; position: absolute; inset: -10px; z-index: -1; border-radius: 50%; background: radial-gradient(circle, #fff6a6, #ffc33699 40%, transparent 70%); opacity: calc(var(--charge-strength) * .65); transition: opacity 450ms; }
-.charge-segments { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: center; gap: 4px; height: var(--charge-size); min-width: 0; }
-.charge-cell { min-width: 0; height: 100%; border: 1px solid #8c602d; border-radius: 75% 12% 75% 12%; background: linear-gradient(135deg, #b89763, #76522f); box-shadow: inset 1px 1px 1px #eed8a577; transition: background 180ms, box-shadow 180ms; }
+.charge-segments { display: grid; grid-template-columns: repeat(10, minmax(0, 12px)); justify-content: center; align-items: center; gap: 4px; height: var(--charge-size); min-width: 0; }
+.charge-cell { min-width: 0; height: 28px; border: 1px solid #8c602d; border-radius: 75% 12% 75% 12%; background: linear-gradient(135deg, #b89763, #76522f); box-shadow: inset 1px 1px 1px #eed8a577; transition: background 180ms, box-shadow 180ms; }
 .charge-cell.is-filled { border-color: #4b7126; background: linear-gradient(135deg, #d0e989, #77ac3a 45%, #467325); box-shadow: inset 1px 1px 1px #ecffc3; }
 .is-charged .charge-cell.is-filled { border-color: #ad751a; background: linear-gradient(135deg, #fff5bd, #efc248 45%, #c4891d); box-shadow: 0 0 6px #ffd46c, inset 0 1px 0 #fff1a1; }
 .is-charged .charge-emblem::before { animation: ability-glow 900ms ease-in-out infinite alternate; }
@@ -273,9 +271,10 @@ button { font: inherit; }
   .hud-title, .hud-score { min-width: 104px; height: 60px; padding: 15px 18px; }
   .hud-title span, .hud-score span { font-size: 8px; }
   .hud-title strong, .hud-score strong { font-size: 12px; }
-  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px; }
+  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px 22px; }
   .charge-meter { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
-  .charge-segments { gap: 2px; }
+  .charge-segments { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
+  .charge-cell { height: 22px; }
   .pause-button { top: 6px; right: 6px; min-height: 60px; padding: 18px; font-size: 12px; }
   .pause-button kbd { min-width: 22px; height: 24px; font-size: 13px; }
   .ready-hint { top: 70px; padding: 26px 42px; font-size: 12px; }

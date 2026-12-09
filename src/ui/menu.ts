@@ -5,6 +5,7 @@ import { createInventory } from './inventory';
 import { createLevelMap } from './levelMap';
 import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
+import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
@@ -23,7 +24,7 @@ export type MenuController = {
   showResult: (result: GameResult) => void;
 };
 
-export function createMenu(scene: GameScene, onMainMenuChange: (visible: boolean) => void = () => {}): MenuController {
+export function createMenu(scene: GameScene): MenuController {
   const overlay = element<HTMLDivElement>('menu');
   const hud = element<HTMLDivElement>('game-hud');
   const pauseButton = element<HTMLButtonElement>('pause-button');
@@ -58,6 +59,8 @@ export function createMenu(scene: GameScene, onMainMenuChange: (visible: boolean
   const resultStars = element<HTMLElement>('result-stars');
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
+
+  element<HTMLImageElement>('brand-snake').src = snakeHeadUrl;
 
   const profile = loadProfile();
   function applySkins(): void {
@@ -94,7 +97,6 @@ export function createMenu(scene: GameScene, onMainMenuChange: (visible: boolean
     pauseButton.hidden = screen !== 'game';
     screens.pause.hidden = screen !== 'pause';
     screens.main.hidden = screen !== 'main';
-    onMainMenuChange(screen === 'main');
     screens.lobby.hidden = screen !== 'lobby';
     screens.map.hidden = screen !== 'map';
     screens.settings.hidden = screen !== 'settings';
