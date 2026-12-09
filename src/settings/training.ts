@@ -1,0 +1,7 @@
+export const TRAINING_SETTINGS = {
+  mobStart: { x: 21, y: 8 },
+  mobIdlePeriodMs: 1200,
+  mobSize: 1.1,
+  chargeSparkCount: 9,
+  chargeSparkPeriodMs: 700,
+} as const;

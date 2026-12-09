@@ -1,0 +1,3 @@
+Generated with built-in imagegen, 2026-12-09.
+
+Use case: stylized-concept. Single game sprite of a small jungle beetle enemy, top-down view, polished hand-painted cartoon matching an emerald snake in a golden wood jungle game. Round plum-purple armored shell, golden orange eyes, six short legs, readable bold silhouette, clean sharp details, friendly but clearly an enemy. Centered full creature occupies 85 percent of square canvas. Transparent background, no ground, no cast shadow, no text, no border, no glow. One creature only, neutral idle pose, designed to read at 50 pixels.

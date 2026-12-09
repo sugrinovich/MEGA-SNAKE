@@ -42,6 +42,7 @@ export function createMenu(scene: GameScene): MenuController {
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
   const scoreValue = element<HTMLElement>('score-value');
+  const trainingGoal = element<HTMLElement>('training-goal');
   const resultTitle = element<HTMLElement>('result-title');
   const resultReason = element<HTMLElement>('result-reason');
   const resultScore = element<HTMLElement>('result-score');
@@ -198,7 +199,9 @@ export function createMenu(scene: GameScene): MenuController {
   return {
     isPlaying: () => screen === 'game',
     setScore: (score) => {
-      scoreValue.textContent = `${score} / ${SNAKE_SETTINGS.applesToWin}`;
+      const charged = score >= SNAKE_SETTINGS.applesToCharge;
+      scoreValue.textContent = charged ? 'Готов!' : `${score} / ${SNAKE_SETTINGS.applesToCharge}`;
+      trainingGoal.textContent = charged ? 'Атакуй жука' : 'Собери яблоки';
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
@@ -207,7 +210,7 @@ export function createMenu(scene: GameScene): MenuController {
       if (won && !rewardGranted) { profile.apples += apples; profile.stars = 3; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Уровень пройден' : 'Попытка окончена';
       resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
-      resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToWin}`;
+      resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
       screen = won ? 'map' : 'result';
       render();
       if (won) levelMap.open();

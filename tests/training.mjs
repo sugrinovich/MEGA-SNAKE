@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
+
+// Exercise real scene rules/storage with a renderer stub, not a browser or FPS test.
+const dataUrl = code => `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+const phaser = dataUrl(`
+function graphic() {
+  const target = {frame:{height:166},vertices:new Float32Array(4096)};
+  const proxy = new Proxy(target,{get(t,k){
+    if(k in t)return t[k];
+    return (...args)=>{t[k+'Args']=args;return proxy;};
+  }});return proxy;
+}
+export default {
+ Scene: class { constructor() {
+   this.add = {image:graphic,graphics:graphic,rope:graphic};
+   this.textures = {get:()=>({has:()=>true})};
+   this.scale = {width:1440,height:900,displaySize:{width:1440},on(){},off(){}};
+   this.input = {keyboard:{on(){},off(){}}};
+   this.events = {once(){}};
+   this.scene = {restart(){}};
+ }}, Math:{Between:()=>0}, Scenes:{Events:{SHUTDOWN:'shutdown'}}
+};`);
+const modules = new Map();
+function moduleUrl(path) {
+  if (modules.has(path)) return modules.get(path);
+  let code = stripTypeScriptTypes(readFileSync(path, 'utf8'), { mode: 'transform' });
+  code = code.replace(/from\s+(['"])([^'"]+)\1/g, (_, quote, specifier) => {
+    const url = specifier === 'phaser' ? phaser : specifier.endsWith('.png')
+      ? dataUrl('export default "sprite.png";')
+      : moduleUrl(resolve(dirname(path), `${specifier}.ts`));
+    return `from '${url}'`;
+  });
+  const url = dataUrl(code);
+  modules.set(path,url);
+  return url;
+}
+const storage = new Map();
+globalThis.localStorage = {
+  getItem:key=>storage.get(key)??null,
+  setItem:(key,value)=>storage.set(key,value),
+  removeItem:key=>storage.delete(key),
+};
+const {GameScene} = await import(moduleUrl(resolve('src/game/GameScene.ts')));
+const {saveRun,loadRun} = await import(moduleUrl(resolve('src/game/savedRun.ts')));
+function game() {
+  const results = [];
+  const scene = new GameScene({isGameActive:()=>true,onScoreChange(){},onReadyChange(){},onResult:r=>results.push(r)});
+  scene.create();
+  return {scene,results};
+}
+function almostCharged(scene) {
+  scene.status='playing';
+  scene.runAvailable=true;
+  scene.applesCollected=9;
+  scene.snake=Array.from({length:12},(_,i)=>({x:19-i,y:8}));
+  scene.previousSnake=structuredClone(scene.snake);
+  scene.direction={x:1,y:0};
+  scene.apple={x:20,y:8};
+}
+
+test('10th apple charges instead of winning; charge and mob survive reload; hit wins once',()=>{
+  storage.clear();
+  const {scene,results}=game();
+  almostCharged(scene);
+  scene.step();
+  assert.equal(scene.status,'playing');
+  assert.equal(scene.isCharged(),true);
+  assert.equal(scene.apple,null);
+  assert.equal(results.length,0);
+  assert.equal(loadRun().score,10);
+  assert.deepEqual(loadRun().mob,{x:21,y:8});
+  const restored=game();
+  assert.equal(restored.scene.status,'paused');
+  assert.equal(restored.scene.isCharged(),true);
+  restored.scene.resumeRun();
+  restored.scene.step();
+  assert.equal(restored.results.length,1);
+  assert.equal(restored.results[0].won,true);
+  assert.equal(loadRun(),null);
+  restored.scene.update(0,170);
+  assert.equal(restored.results.length,1);
+});
+
+test('uncharged hit loses, retry clears charge, mob blocks apple placement',()=>{
+  storage.clear();
+  const {scene,results}=game();
+  scene.status='playing';
+  scene.snake=[{x:20,y:8},{x:19,y:8},{x:18,y:8}];
+  scene.step();
+  assert.equal(results[0].won,false);
+  assert.match(results[0].reason,/10 яблок/);
+  scene.restartRun();scene.create();
+  assert.equal(scene.applesCollected,0);
+  assert.equal(scene.isCharged(),false);
+  assert.equal(scene.status,'ready');
+  scene.spawnApple();
+  assert.notDeepEqual(scene.apple,scene.mob.cell);
+  // A blocked cell must never be returned even when it would be the first candidate.
+  scene.mob.cell.x=9;scene.mob.cell.y=7;
+  scene.spawnApple();
+  assert.notDeepEqual(scene.apple,scene.mob.cell);
+});
+
+test('pause freezes snake, idle animation and sparks; walls remain lethal when charged',()=>{
+  storage.clear();
+  const {scene,results}=game();
+  almostCharged(scene);scene.step();scene.drawPieces();
+  scene.pauseRun();
+  const before=JSON.stringify([scene.snake,scene.glowTime,scene.animationTime]);
+  scene.update(0,170);
+  assert.equal(JSON.stringify([scene.snake,scene.glowTime,scene.animationTime]),before);
+  scene.resumeRun();
+  scene.snake=Array.from({length:13},(_,i)=>({x:27-i,y:8}));
+  scene.step();
+  assert.equal(results[0].won,false);
+  assert.match(results[0].reason,/стеной/);
+});
+
+test('legacy saves migrate without placing mob on snake; invalid new states rejected',()=>{
+  storage.clear();
+  const old={snake:[{x:21,y:8},{x:20,y:8},{x:19,y:8}],direction:{x:1,y:0},apple:{x:10,y:7},score:0,started:true};
+  saveRun(old);
+  const {scene}=game();
+  assert.ok(scene.snake.every(c=>c.x!==scene.mob.cell.x||c.y!==scene.mob.cell.y));
+  assert.deepEqual(loadRun().mob,scene.mob.cell);
+  for(const bad of [{...old,mob:old.apple},{...old,mob:old.snake[0]},{...old,mob:{x:99,y:8}}, {...old,apple:null}]) {
+    saveRun(bad);assert.equal(loadRun(),null);
+  }
+  almostCharged(scene);scene.step();
+  const charged=loadRun();
+  saveRun({...charged,apple:{x:2,y:2}});assert.equal(loadRun(),null);
+});

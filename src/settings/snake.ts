@@ -10,5 +10,5 @@ export const SNAKE_SETTINGS = {
   glowPeriodMs: 1800,
   glowLayers: 18,
   startingLength: 3,
-  applesToWin: 10,
+  applesToCharge: 10,
 } as const;

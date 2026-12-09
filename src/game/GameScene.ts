@@ -6,6 +6,9 @@ import appleUrl from './apple.png';
 import jungleUrl from '../ui/assets/wood-bg.png';
 import arenaUrl from './arena.png';
 import { loadRun, saveRun } from './savedRun';
+import { TRAINING_SETTINGS } from '../settings/training';
+import { TrainingMob } from '../characters/TrainingMob';
+import mobUrl from '../characters/jungle-beetle.png';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
@@ -70,6 +73,8 @@ export class GameScene extends Phaser.Scene {
   private bodySprites: Phaser.GameObjects.Rope[] = [];
   private tailSprite!: Phaser.GameObjects.Rope;
   private appleSprite!: Phaser.GameObjects.Image;
+  private mob!: TrainingMob;
+  private chargeGraphics!: Phaser.GameObjects.Graphics;
 
   constructor(private readonly callbacks: GameSceneCallbacks) {
     super('GameScene');
@@ -81,6 +86,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
+    if (!this.textures.exists('training-mob')) this.load.image('training-mob', mobUrl);
   }
 
   create(): void {
@@ -104,6 +110,7 @@ export class GameScene extends Phaser.Scene {
     this.applesCollected = 0;
     this.timeSinceStep = 0;
 
+    const savedMob = this.savedRun?.mob;
     if (this.savedRun) {
       this.snake = this.savedRun.snake;
       this.previousSnake = this.snake.map(segment => ({ ...segment }));
@@ -127,6 +134,8 @@ export class GameScene extends Phaser.Scene {
     this.tailSprite = this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2);
     this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
+    this.chargeGraphics = this.add.graphics().setDepth(5);
+    this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.updateSpriteSizes();
     this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
@@ -208,23 +217,49 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const hitMob = sameCell(next, this.mob.cell);
+    if (hitMob && !this.isCharged()) {
+      this.finish('lost', 'Для атаки жука сначала соберите 10 яблок');
+      return;
+    }
+
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
     if (ateApple) {
       this.applesCollected += 1;
       this.apple = null;
       this.callbacks.onScoreChange(this.applesCollected);
-      if (this.applesCollected === SNAKE_SETTINGS.applesToWin) {
-        this.drawPieces();
-        this.finish('won', 'Все яблоки собраны');
-        return;
-      }
     } else {
       this.snake.pop();
     }
 
-    if (this.apple === null) this.spawnApple();
+    if (hitMob) {
+      this.drawPieces();
+      this.mob.defeat();
+      this.chargeGraphics.clear();
+      this.finish('won', 'Заряженная голова победила жука');
+      return;
+    }
+    if (this.apple === null && !this.isCharged()) this.spawnApple();
     this.persistRun();
+  }
+
+  private isCharged(): boolean {
+    return this.applesCollected >= SNAKE_SETTINGS.applesToCharge;
+  }
+
+  private findMobCell(): Cell {
+    const free = (cell: Cell) => !this.snake.some(segment => sameCell(segment, cell))
+      && (!this.apple || !sameCell(this.apple, cell))
+      && Math.abs(cell.x - this.snake[0].x) + Math.abs(cell.y - this.snake[0].y) > 4;
+    if (free(TRAINING_SETTINGS.mobStart)) return { ...TRAINING_SETTINGS.mobStart };
+    // Older saves have no mob. Place it away from the restored snake and apple.
+    for (let y = 1; y < SNAKE_SETTINGS.rows - 1; y += 1) {
+      for (let x = 1; x < SNAKE_SETTINGS.columns - 1; x += 1) {
+        if (free({ x, y })) return { x, y };
+      }
+    }
+    throw new Error('No free training mob cell');
   }
 
   private isInsideBoard(cell: Cell): boolean {
@@ -234,6 +269,7 @@ export class GameScene extends Phaser.Scene {
 
   private spawnApple(): void {
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
+    occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     const reachable: Cell[] = [];
     const visited = new Set<string>(occupied);
     const queue: Cell[] = [this.snake[0]];
@@ -315,6 +351,8 @@ export class GameScene extends Phaser.Scene {
   private drawPieces(progress = 1): void {
     const { x: boardX, y: boardY, cellSize } = this.layout;
     this.glowGraphics.clear();
+    this.chargeGraphics.clear();
+    this.mob.draw(this.glowTime, this.layout);
     const positions = this.snake.map((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
@@ -384,7 +422,8 @@ export class GameScene extends Phaser.Scene {
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
     const head = positions[0];
-    this.drawGlow(head.x, head.y, cellSize * 1.2, 0x91fbc0, 0);
+    this.drawGlow(head.x, head.y, cellSize * (this.isCharged() ? 1.8 : 1.2), this.isCharged() ? 0xffdc55 : 0x91fbc0, 0);
+    if (this.isCharged()) this.drawCharge(head.x, head.y, cellSize);
     this.headSprite.setPosition(head.x, head.y);
     const previousHead = this.previousSnake[0];
     const previousNeck = this.previousSnake[1];
@@ -410,6 +449,21 @@ export class GameScene extends Phaser.Scene {
       const t = layer / SNAKE_SETTINGS.glowLayers;
       const alpha = (0.006 + t * 0.028) * (0.7 + pulse * 0.6);
       this.glowGraphics.fillStyle(color, alpha).fillCircle(x, y, size * (1 - t * 0.85));
+    }
+  }
+
+  private drawCharge(x: number, y: number, size: number): void {
+    const { chargeSparkCount, chargeSparkPeriodMs } = TRAINING_SETTINGS;
+    for (let i = 0; i < chargeSparkCount; i += 1) {
+      const age = (this.glowTime / chargeSparkPeriodMs + i / chargeSparkCount) % 1;
+      const angle = i * Math.PI * 2 / chargeSparkCount + this.glowTime / 1800;
+      const radius = size * (0.48 + age * 0.65);
+      const sx = x + Math.cos(angle) * radius;
+      const sy = y + Math.sin(angle) * radius;
+      const ray = size * 0.075 * (1 - age);
+      this.chargeGraphics.lineStyle(Math.max(1, size * 0.035), 0xffef9b, 1 - age);
+      this.chargeGraphics.lineBetween(sx - ray, sy, sx + ray, sy);
+      this.chargeGraphics.lineBetween(sx, sy - ray, sx, sy + ray);
     }
   }
 
@@ -453,6 +507,7 @@ export class GameScene extends Phaser.Scene {
       direction: this.direction,
       apple: this.apple,
       score: this.applesCollected,
+      mob: this.mob.cell,
       started: this.status === 'playing' || (this.status === 'paused' && this.statusBeforePause === 'playing'),
     });
   }
