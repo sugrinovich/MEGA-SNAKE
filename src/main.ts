@@ -7,7 +7,7 @@ import { createMenu, type MenuController } from './ui/menu';
 let menu: MenuController | undefined;
 const scene = new GameScene({
   isGameActive: () => menu?.isPlaying() ?? false,
-  onScoreChange: (score) => menu?.setScore(score),
+  onChargeChange: (score) => menu?.setCharge(score),
   onReadyChange: (ready) => menu?.setReady(ready),
   onResult: (result) => menu?.showResult(result),
 });

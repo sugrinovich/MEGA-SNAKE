@@ -19,7 +19,7 @@ function element<T extends HTMLElement>(id: string): T {
 
 export type MenuController = {
   isPlaying: () => boolean;
-  setScore: (score: number) => void;
+  setCharge: (score: number) => void;
   setReady: (ready: boolean) => void;
   showResult: (result: GameResult) => void;
 };
@@ -213,7 +213,7 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
-    setScore: (score) => {
+    setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;
       const charge = Math.max(0, Math.min(score, SNAKE_SETTINGS.applesToCharge));
       chargeMeter.setAttribute('aria-valuenow', String(charge));

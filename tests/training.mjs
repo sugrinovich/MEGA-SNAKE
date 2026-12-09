@@ -49,7 +49,7 @@ const {GameScene} = await import(moduleUrl(resolve('src/game/GameScene.ts')));
 const {saveRun,loadRun} = await import(moduleUrl(resolve('src/game/savedRun.ts')));
 function game() {
   const results = [];
-  const scene = new GameScene({isGameActive:()=>true,onScoreChange(){},onReadyChange(){},onResult:r=>results.push(r)});
+  const scene = new GameScene({isGameActive:()=>true,onChargeChange(){},onReadyChange(){},onResult:r=>results.push(r)});
   scene.create();
   return {scene,results};
 }
@@ -57,6 +57,7 @@ function almostCharged(scene) {
   scene.status='playing';
   scene.runAvailable=true;
   scene.applesCollected=9;
+  scene.charge=9;
   scene.snake=Array.from({length:12},(_,i)=>({x:19-i,y:8}));
   scene.previousSnake=structuredClone(scene.snake);
   scene.direction={x:1,y:0};
@@ -80,6 +81,10 @@ test('10th apple charges instead of winning; charge and mob survive reload; hit 
   restored.scene.resumeRun();
   restored.scene.step();
   assert.equal(restored.scene.status,'celebrating');
+  assert.equal(restored.scene.charge,0);
+  assert.equal(restored.scene.isCharged(),false);
+  assert.equal(restored.scene.applesCollected,10);
+  assert.equal(loadRun(),null);
   assert.equal(restored.results.length,0);
   const stoppedSnake = structuredClone(restored.scene.snake);
   for(let i=0;i<6;i++) restored.scene.update(0,170);
@@ -95,6 +100,7 @@ test('10th apple charges instead of winning; charge and mob survive reload; hit 
   for(let i=0;i<7;i++) restored.scene.update(0,170);
   assert.equal(restored.results.length,1);
   assert.equal(restored.results[0].won,true);
+  assert.equal(restored.results[0].apples,10);
   assert.equal(loadRun(),null);
   restored.scene.update(0,170);
   assert.equal(restored.results.length,1);
@@ -138,6 +144,8 @@ test('pause freezes snake, idle animation and sparks; walls remain lethal when c
   scene.snake=Array.from({length:13},(_,i)=>({x:27-i,y:8}));
   scene.step();
   assert.equal(results.length,0);
+  assert.equal(scene.charge,0);
+  assert.equal(scene.applesCollected,10);
   for(let i=0;i<9;i++) scene.update(0,170);
   assert.equal(results[0].won,false);
   assert.match(results[0].reason,/стеной/);
@@ -219,14 +227,14 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const menu=createMenu(scene);
   const cells=elements.get('charge-segments').children;
   assert.equal(cells.length,10);
-  menu.setScore(7);
+  menu.setCharge(7);
   assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'30%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,7);
-  menu.setScore(10);
+  menu.setCharge(10);
   assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'0%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,10);
   assert.equal(elements.get('charge-meter').classes.has('is-charged'),true);
-  menu.setScore(0);
+  menu.setCharge(0);
   assert.equal(elements.get('charge-meter').style['--charge-cutoff'],'100%');
   assert.equal(cells.filter(cell=>cell.classes.has('is-filled')).length,0);
   assert.equal(elements.get('charge-meter').classes.has('is-charged'),false);

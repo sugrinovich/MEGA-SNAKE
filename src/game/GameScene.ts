@@ -19,7 +19,7 @@ export type GameResult = { won: boolean; reason: string; apples: number };
 
 export type GameSceneCallbacks = {
   isGameActive: () => boolean;
-  onScoreChange: (score: number) => void;
+  onChargeChange: (score: number) => void;
   onReadyChange: (ready: boolean) => void;
   onResult: (result: GameResult) => void;
 };
@@ -62,6 +62,7 @@ export class GameScene extends Phaser.Scene {
   private victoryTime = 0;
   private gridVisible = true;
   private applesCollected = 0;
+  private charge = 0;
   private timeSinceStep = 0;
   private animationTime = 0;
   private glowTime = 0;
@@ -114,6 +115,7 @@ export class GameScene extends Phaser.Scene {
     this.apple = null;
     this.status = 'ready';
     this.applesCollected = 0;
+    this.charge = 0;
     this.timeSinceStep = 0;
 
     const savedMob = this.savedRun?.mob;
@@ -123,6 +125,7 @@ export class GameScene extends Phaser.Scene {
       this.direction = this.savedRun.direction;
       this.apple = this.savedRun.apple;
       this.applesCollected = this.savedRun.score;
+      this.charge = this.savedRun.score;
       this.statusBeforePause = this.savedRun.started ? 'playing' : 'ready';
       this.status = this.resumeOnCreate ? this.statusBeforePause : 'paused';
       this.timeSinceStep = this.savedRun.started ? SNAKE_SETTINGS.stepMs : 0;
@@ -145,7 +148,7 @@ export class GameScene extends Phaser.Scene {
     this.updateSpriteSizes();
     this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
-    this.callbacks.onScoreChange(this.applesCollected);
+    this.callbacks.onChargeChange(this.charge);
     this.callbacks.onReadyChange(this.status === 'ready' || (this.status === 'paused' && this.statusBeforePause === 'ready'));
     this.persistRun();
 
@@ -247,13 +250,17 @@ export class GameScene extends Phaser.Scene {
     this.snake.unshift(next);
     if (ateApple) {
       this.applesCollected += 1;
+      this.charge = Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1);
       this.apple = null;
-      this.callbacks.onScoreChange(this.applesCollected);
+      this.callbacks.onChargeChange(this.charge);
     } else {
       this.snake.pop();
     }
 
     if (hitMob) {
+      this.resetCharge();
+      this.runAvailable = false;
+      saveRun(null);
       this.status = 'celebrating';
       this.victoryTime = 0;
       this.mob.defeat(this.glowTime);
@@ -265,10 +272,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private isCharged(): boolean {
-    return this.applesCollected >= SNAKE_SETTINGS.applesToCharge;
+    return this.charge >= SNAKE_SETTINGS.applesToCharge;
+  }
+
+  private resetCharge(): void {
+    this.charge = 0;
+    this.callbacks.onChargeChange(0);
   }
 
   private beginDeath(reason: string): void {
+    this.resetCharge();
     this.status = 'dying';
     this.deathReason = reason;
     this.deathTime = 0;
