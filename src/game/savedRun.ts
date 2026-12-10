@@ -1,3 +1,5 @@
+import { TIME_SLOW } from '../settings/abilities';
+import type { TimeSlowState } from './TimeSlow';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import type { TrainingStage } from './trainingProgress';
@@ -16,6 +18,7 @@ export type SavedRun = {
   dodges?: number;
   trap?: TrapState | null;
   intro?: boolean;
+  slow?: TimeSlowState;
 };
 
 const KEY = 'mega-snake-run-v1';
@@ -35,6 +38,11 @@ function isSavedRun(value: unknown): value is SavedRun {
     || run.score < 0 || run.score > SNAKE_SETTINGS.applesToCharge
     || !Array.isArray(run.snake) || run.snake.length !== SNAKE_SETTINGS.startingLength + run.score
     || !run.snake.every(isCell)) return false;
+  if (run.slow !== undefined && (!run.slow || typeof run.slow !== 'object'
+    || !Number.isFinite(run.slow.remaining) || !Number.isFinite(run.slow.cooldown)
+    || run.slow.remaining < 0 || run.slow.remaining > TIME_SLOW.durationMs
+    || run.slow.cooldown < 0 || run.slow.cooldown > TIME_SLOW.cooldownMs
+    || (run.slow.remaining > 0 && Math.abs(run.slow.cooldown - run.slow.remaining - (TIME_SLOW.cooldownMs - TIME_SLOW.durationMs)) > .01))) return false;
   const cells = new Set(run.snake.map(cell => `${cell.x},${cell.y}`));
   if (cells.size !== run.snake.length) return false;
   if (run.snake.some((cell, index) => index > 0

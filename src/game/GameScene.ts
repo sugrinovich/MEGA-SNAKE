@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { TimeSlow, type TimeSlowState } from './TimeSlow';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import snakeBodyUrl from '../characters/snake-body.png';
@@ -28,6 +29,7 @@ export type GameSceneCallbacks = {
   onReadyChange: (ready: boolean) => void;
   onResult: (result: GameResult) => void;
   onTutorialChange?: (stage: TrainingStage | null) => void;
+  onSlowChange?: (state: TimeSlowState) => void;
   onTrainingChange?: (stage: TrainingStage, dodges: number) => void;
 };
 
@@ -67,6 +69,7 @@ export class GameScene extends Phaser.Scene {
   private direction: Direction = DIRECTIONS.ArrowRight;
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
+  private slow = new TimeSlow();
   private retryCheckpoint = false;
   private status: GameStatus = 'intro';
   private statusBeforePause: 'intro' | 'ready' | 'playing' | 'celebrating' | 'dying' = 'ready';
@@ -141,6 +144,7 @@ export class GameScene extends Phaser.Scene {
 
     const savedMob = this.savedRun?.mob;
     if (this.savedRun) {
+      Object.assign(this.slow, this.savedRun.slow ?? { remaining: 0, cooldown: 0 });
       this.snake = this.savedRun.snake;
       this.previousSnake = this.snake.map(segment => ({ ...segment }));
       this.direction = this.savedRun.direction;
@@ -177,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.drawPieces();
     this.callbacks.onChargeChange(this.charge);
     this.notifyTraining();
+    this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.callbacks.onReadyChange(this.status === 'ready');
     this.persistRun();
 
@@ -192,6 +197,10 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.callbacks.isGameActive() || !['intro', 'playing', 'ready', 'celebrating', 'dying'].includes(this.status)) return;
+    if (this.status === 'playing') {
+      delta = this.slow.advance(Math.min(delta, this.stepMs));
+      this.callbacks.onSlowChange?.(this.slow.snapshot());
+    }
     this.glowTime += Math.min(delta, this.stepMs);
     if (this.status === 'dying') {
       this.deathTime += Math.min(delta, this.stepMs);
@@ -232,6 +241,11 @@ export class GameScene extends Phaser.Scene {
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.callbacks.isGameActive()) return;
     if (!event.repeat && this.startCheckpoint()) { event.preventDefault(); return; }
+    if (event.code === 'Space') {
+      event.preventDefault();
+      if (!event.repeat) this.activateSlow();
+      return;
+    }
     const next = DIRECTIONS[event.code];
     if (!next) return;
     event.preventDefault();
@@ -320,6 +334,12 @@ export class GameScene extends Phaser.Scene {
   private notifyTraining(): void {
     this.callbacks.onTrainingChange?.(this.stage, this.dodges);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
+  }
+
+  activateSlow(): void {
+    if (this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
+    this.callbacks.onSlowChange?.(this.slow.snapshot());
+    this.persistRun();
   }
 
   startCheckpoint(): boolean {
@@ -641,7 +661,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   restartRun(fromBeginning = false): void {
-    if (fromBeginning) { this.retryCheckpoint = false; this.checkpoint = 1; saveTrainingCheckpoint(1); }
+    if (fromBeginning) { this.slow = new TimeSlow(); this.retryCheckpoint = false; this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.savedRun = null;
     this.runAvailable = true;
     this.resumeOnCreate = false;
@@ -653,6 +673,7 @@ export class GameScene extends Phaser.Scene {
     if (this.status !== 'intro' && this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating' && this.status !== 'dying') return;
     this.statusBeforePause = this.status;
     this.status = 'paused';
+    this.persistRun();
   }
 
   resumeRun(): void {
@@ -674,6 +695,7 @@ export class GameScene extends Phaser.Scene {
       apple: this.apple,
       score: this.applesCollected,
       mob: this.stage === 2 ? this.mob.cell : undefined,
+      slow: this.slow.snapshot(),
       stage: this.stage, charge: this.charge, dodges: this.dodges, trap: this.trapState,
       intro: this.status === 'intro',
       started: this.status === 'playing' || (this.status === 'paused' && this.statusBeforePause === 'playing'),

@@ -1,3 +1,6 @@
+import type { TimeSlowState } from '../game/TimeSlow';
+import { TIME_SLOW } from '../settings/abilities';
+import slowIconUrl from './assets/time-slow.png';
 import type { GameResult, GameScene } from '../game/GameScene';
 import { SKINS } from '../settings/skins';
 import { loadProfile } from '../game/profile';
@@ -20,6 +23,7 @@ function element<T extends HTMLElement>(id: string): T {
 
 export type MenuController = {
   isPlaying: () => boolean;
+  setSlow: (state: TimeSlowState) => void;
   setCharge: (score: number) => void;
   setReady: (ready: boolean) => void;
   showResult: (result: GameResult) => void;
@@ -44,6 +48,9 @@ export function createMenu(scene: GameScene): MenuController {
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
+  const slowButton = element<HTMLButtonElement>('slow-ability');
+  element<HTMLImageElement>('slow-icon').src = slowIconUrl;
+  slowButton.addEventListener('click', () => scene.activateSlow());
   const chargeMeter = element<HTMLElement>('charge-meter');
   const tutorial = element<HTMLElement>('tutorial-overlay');
   let tutorialStage: TrainingStage | null = null;
@@ -237,6 +244,16 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
+    setSlow: ({ remaining, cooldown }) => {
+      const active = remaining > 0;
+      slowButton.classList.toggle('is-active', active);
+      slowButton.disabled = cooldown > 0;
+      const label = active ? `Замедление · ${Math.ceil(remaining / 1000)} с` : cooldown > 0 ? `Зарядка · ${Math.ceil(cooldown / 1000)} с` : 'Готово · Пробел';
+      const status = element<HTMLElement>('slow-status');
+      if (status.textContent !== label) status.textContent = label;
+      element<HTMLElement>('slow-fill').style.width = `${100 * (active ? remaining / TIME_SLOW.durationMs : 1 - cooldown / TIME_SLOW.cooldownMs)}%`;
+      slowButton.setAttribute('aria-label', `Поток времени. ${label}`);
+    },
     setTutorial: (stage) => {
       tutorialStage = stage;
       if (stage !== null) {

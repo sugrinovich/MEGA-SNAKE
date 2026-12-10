@@ -281,3 +281,42 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   assert.equal(stars.children.length,0);
   assert.equal(loadProfile().apples,10);
 });
+
+test('time slow lasts five seconds and recharges thirty seconds after activation', async()=>{
+  const {TimeSlow}=await import(moduleUrl(resolve('src/game/TimeSlow.ts')));
+  const ability=new TimeSlow();
+  assert.equal(ability.activate(),true);
+  assert.equal(ability.activate(),false);
+  assert.equal(ability.advance(4000),1600);
+  assert.deepEqual(ability.snapshot(),{remaining:1000,cooldown:26000});
+  assert.equal(ability.advance(2000),1400); // one second slowed, one normal
+  assert.deepEqual(ability.snapshot(),{remaining:0,cooldown:24000});
+  assert.equal(ability.activate(),false);
+  ability.advance(24000);assert.equal(ability.activate(),true);
+});
+
+test('Space slows scene movement, ignores repeat, freezes on pause and survives reload',()=>{
+  storage.clear();
+  const {scene}=game();scene.runAvailable=true;
+  scene.activateSlow();assert.equal(scene.slow.remaining,0); // intro cannot spend ability
+  scene.dismissTutorial();
+  scene.onKeyDown({code:'Space',repeat:true,preventDefault(){}});
+  assert.equal(scene.slow.remaining,0);
+  scene.onKeyDown({code:'Space',repeat:false,preventDefault(){}});
+  assert.equal(scene.slow.remaining,5000);
+  const head=structuredClone(scene.snake[0]);
+  scene.update(0,100);
+  assert.equal(scene.timeSinceStep,40);
+  assert.deepEqual(scene.snake[0],head);
+  assert.equal(scene.slow.remaining,4900);
+  scene.pauseRun();scene.update(0,1000);
+  assert.equal(scene.slow.remaining,4900);
+  assert.equal(loadRun().slow.remaining,4900);
+  const restored=game().scene;restored.resumeRun();
+  assert.equal(restored.slow.remaining,4900);
+  restored.activateSlow();assert.equal(restored.slow.remaining,4900);
+  const save=loadRun();
+  saveRun({...save,slow:{remaining:5001,cooldown:30000}});assert.equal(loadRun(),null);
+  saveRun({...save,slow:{remaining:4000,cooldown:0}});assert.equal(loadRun(),null);
+  restored.restartRun(true);assert.equal(restored.slow.cooldown,0);
+});
