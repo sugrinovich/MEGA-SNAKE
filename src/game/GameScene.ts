@@ -6,13 +6,18 @@ import appleUrl from './apple.png';
 import jungleUrl from '../ui/assets/wood-bg.png';
 import arenaUrl from './arena.png';
 import { loadRun, saveRun } from './savedRun';
+import { loadTrainingCheckpoint, saveTrainingCheckpoint, type TrainingStage } from './trainingProgress';
+import { TrainingTrap, type TrapState } from './TrainingTrap';
+import spikesUrl from './trap-spikes.png';
+import flowerUrl from './trap-flower.png';
+import sporesUrl from './trap-spores.png';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { TrainingMob } from '../characters/TrainingMob';
 import mobUrl from '../characters/jungle-beetle.png';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
-type GameStatus = 'ready' | 'playing' | 'celebrating' | 'dying' | 'paused' | 'won' | 'lost';
+type GameStatus = 'intro' | 'ready' | 'playing' | 'celebrating' | 'dying' | 'paused' | 'won' | 'lost';
 type BoardLayout = { x: number; y: number; cellSize: number };
 
 export type GameResult = { won: boolean; reason: string; apples: number };
@@ -22,6 +27,8 @@ export type GameSceneCallbacks = {
   onChargeChange: (score: number) => void;
   onReadyChange: (ready: boolean) => void;
   onResult: (result: GameResult) => void;
+  onTutorialChange?: (stage: TrainingStage | null) => void;
+  onTrainingChange?: (stage: TrainingStage, dodges: number) => void;
 };
 
 const CARDINAL_DIRECTIONS: Direction[] = [
@@ -47,16 +54,22 @@ function sameCell(a: Cell, b: Cell): boolean {
 }
 
 export class GameScene extends Phaser.Scene {
+  private checkpoint: TrainingStage = loadTrainingCheckpoint();
+  private stage: TrainingStage = 1;
+  private dodges = 0;
+  private trapState: TrapState | null = null;
+  private trap!: TrainingTrap;
   private savedRun = loadRun();
-  private runAvailable = this.savedRun !== null;
+  private runAvailable = this.savedRun !== null || this.checkpoint > 1;
   private resumeOnCreate = false;
   private snake: Cell[] = [];
   private previousSnake: Cell[] = [];
   private direction: Direction = DIRECTIONS.ArrowRight;
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
-  private status: GameStatus = 'ready';
-  private statusBeforePause: 'ready' | 'playing' | 'celebrating' | 'dying' = 'ready';
+  private retryCheckpoint = false;
+  private status: GameStatus = 'intro';
+  private statusBeforePause: 'intro' | 'ready' | 'playing' | 'celebrating' | 'dying' = 'ready';
   private deathTime = 0;
   private deathReason = '';
   private victoryTime = 0;
@@ -89,6 +102,9 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
     if (!this.textures.exists('snake-body')) this.load.image('snake-body', snakeBodyUrl);
+    [spikesUrl, flowerUrl, sporesUrl].forEach((url, index) => {
+      if (!this.textures.exists(`trap-${index}`)) this.load.image(`trap-${index}`, url);
+    });
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
     if (!this.textures.exists('training-mob')) this.load.image('training-mob', mobUrl);
   }
@@ -101,21 +117,26 @@ export class GameScene extends Phaser.Scene {
     this.victoryTime = 0;
     this.deathTime = 0;
     this.deathReason = '';
+    this.stage = this.checkpoint;
+    this.dodges = 0;
+    this.trapState = null;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
 
-    this.snake = Array.from({ length: startingLength }, (_, index) => ({
-      x: startX - index,
-      y: startY,
-    }));
+    const checkpointScore = this.stage === 1 ? 0 : this.stage === 2 ? TRAINING_SETTINGS.firstStageApples : SNAKE_SETTINGS.applesToCharge;
+    const length = startingLength + checkpointScore;
+    this.snake = Array.from({ length }, (_, index) => index <= startX
+      ? { x: startX - index, y: startY }
+      : { x: index - startX - 1, y: startY - 1 });
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.direction = DIRECTIONS.ArrowRight;
     this.turnQueue = [];
     this.apple = null;
-    this.status = 'ready';
-    this.applesCollected = 0;
-    this.charge = 0;
+    this.status = this.retryCheckpoint ? 'ready' : 'intro';
+    this.retryCheckpoint = false;
+    this.applesCollected = checkpointScore;
+    this.charge = this.stage === 2 ? checkpointScore : 0;
     this.timeSinceStep = 0;
 
     const savedMob = this.savedRun?.mob;
@@ -125,10 +146,15 @@ export class GameScene extends Phaser.Scene {
       this.direction = this.savedRun.direction;
       this.apple = this.savedRun.apple;
       this.applesCollected = this.savedRun.score;
-      this.charge = this.savedRun.score;
-      this.statusBeforePause = this.savedRun.started ? 'playing' : 'ready';
+      this.stage = this.savedRun.stage ?? (this.savedRun.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
+      this.checkpoint = this.stage;
+      saveTrainingCheckpoint(this.stage);
+      this.charge = this.stage === 2 ? (this.savedRun.charge ?? this.savedRun.score) : 0;
+      this.dodges = this.savedRun.dodges ?? 0;
+      this.trapState = this.savedRun.trap ?? null;
+      this.statusBeforePause = this.savedRun.started ? 'playing' : this.savedRun.intro === false ? 'ready' : 'intro';
       this.status = this.resumeOnCreate ? this.statusBeforePause : 'paused';
-      this.timeSinceStep = this.savedRun.started ? SNAKE_SETTINGS.stepMs : 0;
+      this.timeSinceStep = 0;
       this.savedRun = null;
     }
     this.resumeOnCreate = false;
@@ -145,11 +171,13 @@ export class GameScene extends Phaser.Scene {
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
+    this.trap = new TrainingTrap(this);
     this.updateSpriteSizes();
     this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
     this.callbacks.onChargeChange(this.charge);
-    this.callbacks.onReadyChange(this.status === 'ready' || (this.status === 'paused' && this.statusBeforePause === 'ready'));
+    this.notifyTraining();
+    this.callbacks.onReadyChange(this.status === 'ready');
     this.persistRun();
 
     const keyboard = this.input.keyboard;
@@ -163,58 +191,50 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.callbacks.isGameActive() || !['playing', 'ready', 'celebrating', 'dying'].includes(this.status)) return;
-    this.glowTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    if (!this.callbacks.isGameActive() || !['intro', 'playing', 'ready', 'celebrating', 'dying'].includes(this.status)) return;
+    this.glowTime += Math.min(delta, this.stepMs);
     if (this.status === 'dying') {
-      this.deathTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+      this.deathTime += Math.min(delta, this.stepMs);
       this.drawPieces();
-      if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) this.finish('lost', this.deathReason);
-      return;
-    }
-    if (this.status === 'celebrating') {
-      this.victoryTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
-      this.drawPieces(Math.min(1, this.victoryTime / SNAKE_SETTINGS.stepMs));
-      if (this.victoryTime >= TRAINING_SETTINGS.victoryDelayMs) {
-        this.finish('won', 'Заряженная голова победила жука');
+      if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) {
+        this.retryCheckpoint = true;
+        this.restartRun();
       }
       return;
     }
-    if (this.status === 'ready') {
+    if (this.status === 'celebrating') {
+      this.victoryTime += Math.min(delta, this.stepMs);
+      this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
+      if (this.victoryTime >= TRAINING_SETTINGS.victoryDelayMs) {
+        this.advanceStage(3);
+      }
+      return;
+    }
+    if (this.status === 'ready' || this.status === 'intro') {
       this.drawPieces();
       return;
     }
 
-    this.animationTime += Math.min(delta, SNAKE_SETTINGS.stepMs);
+    this.animationTime += Math.min(delta, this.stepMs);
     // A hidden tab or slow frame must not move the snake several cells at once.
-    this.timeSinceStep += Math.min(delta, SNAKE_SETTINGS.stepMs);
-    if (this.timeSinceStep >= SNAKE_SETTINGS.stepMs) {
-      this.timeSinceStep -= SNAKE_SETTINGS.stepMs;
+    this.timeSinceStep += Math.min(delta, this.stepMs);
+    if (this.timeSinceStep >= this.stepMs) {
+      this.timeSinceStep -= this.stepMs;
       this.step();
     }
     if (this.status === 'playing') {
-      this.drawPieces(this.timeSinceStep / SNAKE_SETTINGS.stepMs);
+      this.drawPieces(this.timeSinceStep / this.stepMs);
     }
   }
 
+  private get stepMs(): number { return this.stage === 3 ? TRAINING_SETTINGS.trapStepMs : SNAKE_SETTINGS.stepMs; }
+
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.callbacks.isGameActive()) return;
+    if (!event.repeat && this.startCheckpoint()) { event.preventDefault(); return; }
     const next = DIRECTIONS[event.code];
     if (!next) return;
     event.preventDefault();
-    if (this.status === 'ready') {
-      const head = this.snake[0];
-      this.direction = next;
-      this.snake = Array.from({ length: SNAKE_SETTINGS.startingLength }, (_, index) => ({
-        x: head.x - next.x * index,
-        y: head.y - next.y * index,
-      }));
-      this.status = 'playing';
-      this.callbacks.onReadyChange(false);
-      this.spawnApple();
-      this.step();
-      this.drawPieces(0);
-      return;
-    }
     if (this.status !== 'playing') return;
 
     const lastDirection = this.turnQueue.at(-1) ?? this.direction;
@@ -240,7 +260,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const hitMob = sameCell(next, this.mob.cell);
+    if (this.trapState) {
+      this.trapState.age += 1;
+      if (!sameCell(this.direction, this.trapState.approach)) this.trapState.turned = true;
+      if (this.trapState.age >= TRAINING_SETTINGS.trapWarningSteps && sameCell(next, this.trapState.cell)) {
+        this.beginDeath('Вы попали в ловушку');
+        return;
+      }
+    }
+    const hitMob = this.stage === 2 && sameCell(next, this.mob.cell);
     if (hitMob && !this.isCharged()) {
       this.beginDeath('Для атаки жука сначала соберите 10 яблок');
       return;
@@ -248,15 +276,20 @@ export class GameScene extends Phaser.Scene {
 
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
-    if (ateApple) {
+    if (ateApple && this.stage !== 3) {
       this.applesCollected += 1;
-      this.charge = Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1);
+      this.charge = this.stage === 2 ? this.applesCollected : 0;
       this.apple = null;
       this.callbacks.onChargeChange(this.charge);
     } else {
       this.snake.pop();
+      if (ateApple) this.apple = null;
     }
 
+    if (this.stage === 1 && this.applesCollected === TRAINING_SETTINGS.firstStageApples) {
+      this.advanceStage(2);
+      return;
+    }
     if (hitMob) {
       this.resetCharge();
       this.runAvailable = false;
@@ -267,12 +300,70 @@ export class GameScene extends Phaser.Scene {
       this.drawPieces(0);
       return;
     }
-    if (this.apple === null && !this.isCharged()) this.spawnApple();
+    if (this.stage === 3) {
+      if (this.trapState && this.trapState.age >= TRAINING_SETTINGS.trapLifetimes[this.trapState.kind]) {
+        if (this.trapState.turned && Math.abs(next.x-this.trapState.cell.x)+Math.abs(next.y-this.trapState.cell.y) >= 2) this.dodges++;
+        this.trapState = null;
+        this.callbacks.onTrainingChange?.(this.stage, this.dodges);
+        if (this.dodges === TRAINING_SETTINGS.dodgesToWin) { this.finish('won', 'Все три этапа обучения пройдены'); return; }
+      }
+      this.armTrap();
+    }
+    if (this.apple === null && (this.stage !== 2 || !this.isCharged()) && !this.trapState) this.spawnApple();
     this.persistRun();
   }
 
   private isCharged(): boolean {
     return this.charge >= SNAKE_SETTINGS.applesToCharge;
+  }
+
+  private notifyTraining(): void {
+    this.callbacks.onTrainingChange?.(this.stage, this.dodges);
+    this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
+  }
+
+  startCheckpoint(): boolean {
+    if (this.status !== 'ready') return false;
+    this.status = 'playing';
+    this.timeSinceStep = 0;
+    this.spawnApple();
+    this.callbacks.onReadyChange(false);
+    this.persistRun();
+    return true;
+  }
+
+  dismissTutorial(): void {
+    if (this.status !== 'intro') return;
+    this.status = 'playing';
+    this.timeSinceStep = 0;
+    if (this.stage !== 2 || !this.isCharged()) this.spawnApple();
+    this.callbacks.onTutorialChange?.(null);
+    this.callbacks.onReadyChange(false);
+    this.persistRun();
+  }
+
+  private advanceStage(stage: TrainingStage): void {
+    this.checkpoint = stage;
+    saveTrainingCheckpoint(stage);
+    this.savedRun = null;
+    this.runAvailable = true;
+    saveRun(null);
+    this.scene.restart();
+  }
+
+  private armTrap(): void {
+    if (this.stage !== 3 || !this.apple || this.trapState) return;
+    const head = this.snake[0];
+    const distance = TRAINING_SETTINGS.trapTriggerDistance;
+    if (this.apple.x !== head.x + this.direction.x * distance || this.apple.y !== head.y + this.direction.y * distance) return;
+    // Don't turn bait into a trap if the snake has no immediate side exit.
+    const sides = [{x:-this.direction.y,y:this.direction.x},{x:this.direction.y,y:-this.direction.x}];
+    if (!sides.some(dir => {
+      const cell = { x: head.x + dir.x, y: head.y + dir.y };
+      return this.isInsideBoard(cell) && !this.snake.slice(0,-1).some(part=>sameCell(part,cell));
+    })) return;
+    this.trapState = { cell: this.apple, kind: Math.min(2,this.dodges) as 0|1|2, age: 0, turned: false, approach: {...this.direction} };
+    this.apple = null;
   }
 
   private resetCharge(): void {
@@ -313,7 +404,7 @@ export class GameScene extends Phaser.Scene {
 
   private spawnApple(): void {
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
-    occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
+    if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     const reachable: Cell[] = [];
     const visited = new Set<string>(occupied);
     const queue: Cell[] = [this.snake[0]];
@@ -330,6 +421,10 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    if (this.stage === 3) {
+      const ahead = { x: this.snake[0].x + this.direction.x * 4, y: this.snake[0].y + this.direction.y * 4 };
+      if (reachable.some(cell => sameCell(cell, ahead))) { this.apple = ahead; return; }
+    }
     if (reachable.length > 0) {
       this.apple = reachable[Phaser.Math.Between(0, reachable.length - 1)];
     }
@@ -360,9 +455,9 @@ export class GameScene extends Phaser.Scene {
     this.drawBoard();
     const celebrating = this.status === 'celebrating'
       || (this.status === 'paused' && this.statusBeforePause === 'celebrating');
-    this.drawPieces(celebrating ? Math.min(1, this.victoryTime / SNAKE_SETTINGS.stepMs)
+    this.drawPieces(celebrating ? Math.min(1, this.victoryTime / this.stepMs)
       : this.status === 'playing' || this.status === 'paused'
-        ? this.timeSinceStep / SNAKE_SETTINGS.stepMs : 1);
+        ? this.timeSinceStep / this.stepMs : 1);
   }
 
   private updateSpriteSizes(): void {
@@ -404,7 +499,9 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
-    this.mob.draw(this.glowTime, this.layout);
+    if (this.stage === 2) this.mob.draw(this.glowTime, this.layout);
+    else this.mob.setVisible(false);
+    this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep);
     const positions = this.snake.map((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
@@ -543,7 +640,8 @@ export class GameScene extends Phaser.Scene {
     this.appleSprite.setTint(appleTint);
   }
 
-  restartRun(): void {
+  restartRun(fromBeginning = false): void {
+    if (fromBeginning) { this.retryCheckpoint = false; this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.savedRun = null;
     this.runAvailable = true;
     this.resumeOnCreate = false;
@@ -552,18 +650,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   pauseRun(): void {
-    if (this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating' && this.status !== 'dying') return;
+    if (this.status !== 'intro' && this.status !== 'ready' && this.status !== 'playing' && this.status !== 'celebrating' && this.status !== 'dying') return;
     this.statusBeforePause = this.status;
     this.status = 'paused';
   }
 
   resumeRun(): void {
+    if (this.status === 'lost') { this.restartRun(); return; }
     this.resumeOnCreate = true;
     if (this.status === 'paused') this.status = this.statusBeforePause;
+    this.notifyTraining();
   }
 
   canContinue(): boolean {
-    return this.runAvailable;
+    return this.runAvailable || this.checkpoint > 1;
   }
 
   private persistRun(): void {
@@ -573,7 +673,9 @@ export class GameScene extends Phaser.Scene {
       direction: this.direction,
       apple: this.apple,
       score: this.applesCollected,
-      mob: this.mob.cell,
+      mob: this.stage === 2 ? this.mob.cell : undefined,
+      stage: this.stage, charge: this.charge, dodges: this.dodges, trap: this.trapState,
+      intro: this.status === 'intro',
       started: this.status === 'playing' || (this.status === 'paused' && this.statusBeforePause === 'playing'),
     });
   }
@@ -585,6 +687,7 @@ export class GameScene extends Phaser.Scene {
 
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
+    if (status === 'won') { this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.runAvailable = false;
     saveRun(null);
     this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected });

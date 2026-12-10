@@ -1,4 +1,7 @@
+import { TRAINING_SETTINGS } from '../settings/training';
 import { SNAKE_SETTINGS } from '../settings/snake';
+import type { TrainingStage } from './trainingProgress';
+import type { TrapState } from './TrainingTrap';
 
 type Cell = { x: number; y: number };
 export type SavedRun = {
@@ -8,6 +11,11 @@ export type SavedRun = {
   score: number;
   started: boolean;
   mob?: Cell;
+  stage?: TrainingStage;
+  charge?: number;
+  dodges?: number;
+  trap?: TrapState | null;
+  intro?: boolean;
 };
 
 const KEY = 'mega-snake-run-v1';
@@ -33,8 +41,34 @@ function isSavedRun(value: unknown): value is SavedRun {
     && Math.abs(cell.x - run.snake[index - 1].x) + Math.abs(cell.y - run.snake[index - 1].y) !== 1)) return false;
   const [head, neck] = run.snake;
   if (!run.direction || run.direction.x !== head.x - neck.x || run.direction.y !== head.y - neck.y) return false;
+  const stage = run.stage ?? (run.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
+  if (![1,2,3].includes(stage)) return false;
+  if (stage === 3 && run.score !== SNAKE_SETTINGS.applesToCharge) return false;
+  if (stage === 2 && run.score < TRAINING_SETTINGS.firstStageApples) return false;
+  if (run.charge !== undefined && (!Number.isInteger(run.charge) || run.charge < 0 || run.charge > SNAKE_SETTINGS.applesToCharge)) return false;
+  if (run.dodges !== undefined && (!Number.isInteger(run.dodges) || run.dodges < 0 || run.dodges > 2)) return false;
+  if (run.intro !== undefined && typeof run.intro !== 'boolean') return false;
+  if (run.stage !== undefined) {
+    if (stage === 1 && run.score >= TRAINING_SETTINGS.firstStageApples) return false;
+    if (run.charge !== (stage === 2 ? run.score : 0)) return false;
+    if (stage !== 3 && (run.dodges || run.trap)) return false;
+  }
+  if (run.trap !== undefined && run.trap !== null && typeof run.trap !== 'object') return false;
+  if (run.trap) {
+    const trap = run.trap;
+    if (stage !== 3 || !isCell(trap.cell) || cells.has(`${trap.cell.x},${trap.cell.y}`) || ![0,1,2].includes(trap.kind)
+      || !Number.isInteger(trap.age) || trap.age < 0 || trap.age > 8 || typeof trap.turned !== 'boolean'
+      || !trap.approach || !Number.isInteger(trap.approach.x) || !Number.isInteger(trap.approach.y)
+      || Math.abs(trap.approach.x) + Math.abs(trap.approach.y) !== 1 || run.apple !== null) return false;
+  }
   if (run.mob !== undefined && (!isCell(run.mob) || cells.has(`${run.mob.x},${run.mob.y}`)
     || (run.apple !== null && run.apple?.x === run.mob.x && run.apple?.y === run.mob.y))) return false;
+  if (run.stage !== undefined) {
+    if (!run.started) return run.apple === null && !run.trap;
+    if (stage === 2 && run.score === SNAKE_SETTINGS.applesToCharge) return run.apple === null && !run.trap;
+    if (stage === 3 && run.trap) return true;
+    return isCell(run.apple) && !cells.has(`${run.apple.x},${run.apple.y}`);
+  }
   return run.started
     ? run.score === SNAKE_SETTINGS.applesToCharge
       ? run.apple === null

@@ -63,6 +63,13 @@ button { font: inherit; }
 .panel-content > :last-child { margin-bottom: 0; }
 
 .main-menu { padding: 24px; }
+.tutorial-overlay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: #10231699; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.tutorial-card { width: min(620px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 100px clamp(40px, 8vw, 80px) 70px; text-align: center; color: #542910; background: url('./assets/panel.png') center / 100% 100% no-repeat; }
+.tutorial-card h2 { font-size: clamp(24px, 4vw, 32px); margin: 12px 0; }
+.tutorial-card p { line-height: 1.55; margin: 16px 0; }
+.tutorial-card .menu-button { justify-content: center; text-align: center; margin-top: 22px; }
+.hud-score:not([hidden]) { animation: charge-appear 650ms ease-out both; }
+@keyframes charge-appear { from { opacity: 0; transform: translateY(-18px) scale(.85); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .menu-eyebrow {
   color: #9a531a;
   font-size: 11px;
@@ -221,7 +228,7 @@ button { font: inherit; }
 .hud-title span, .hud-score span { color: #9b5c1f; font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .06em; }
 .hud-title strong, .hud-score strong { color: #542910; font-size: 18px; line-height: 1.2; }
 .hud-title { text-align: center; justify-items: center; }
-.hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px 16px 10px; }
+.hud-score { --charge-size: 52px; width: 304px; height: 84px; padding: 16px 40px 16px 35px; }
 .charge-meter { --charge-cutoff: 100%; --charge-strength: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; }
 .charge-emblem { position: relative; width: var(--charge-size); height: var(--charge-size); isolation: isolate; }
 .charge-head { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(.7); }
@@ -271,7 +278,7 @@ button { font: inherit; }
   .hud-title, .hud-score { min-width: 104px; height: 60px; padding: 15px 18px; }
   .hud-title span, .hud-score span { font-size: 8px; }
   .hud-title strong, .hud-score strong { font-size: 12px; }
-  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px 22px 12px 10px; }
+  .hud-score { --charge-size: 36px; width: 176px; height: 60px; padding: 12px 22px 12px 20px; }
   .charge-meter { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
   .charge-segments { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
   .charge-cell { height: 22px; }

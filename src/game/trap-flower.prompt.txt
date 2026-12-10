@@ -1,0 +1,3 @@
+Generated with built-in imagegen, 2026-12-10.
+
+Single top-down cartoon jungle game trap sprite. A carnivorous jungle flower, open red and cream toothy mouth, emerald leaves, compact round silhouette. Polished hand-painted art matching an emerald snake and gold wood UI. Crisp bold silhouette readable at 50px, whole object centered filling 85% of square canvas, transparent background. No text, no UI, no border, no external particles or shadow (effects added in game). One object only.

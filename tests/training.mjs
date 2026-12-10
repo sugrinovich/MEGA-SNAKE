@@ -54,6 +54,7 @@ function game() {
   return {scene,results};
 }
 function almostCharged(scene) {
+  scene.stage=2;
   scene.status='playing';
   scene.runAvailable=true;
   scene.applesCollected=9;
@@ -64,91 +65,101 @@ function almostCharged(scene) {
   scene.apple={x:20,y:8};
 }
 
-test('10th apple charges instead of winning; charge and mob survive reload; hit wins once',()=>{
+test('intro blocks movement, apples unlock stage 2 with length, beetle unlocks stage 3',()=>{
   storage.clear();
   const {scene,results}=game();
-  almostCharged(scene);
-  scene.step();
-  assert.equal(scene.status,'playing');
-  assert.equal(scene.isCharged(),true);
-  assert.equal(scene.apple,null);
-  assert.equal(results.length,0);
-  assert.equal(loadRun().score,10);
-  assert.deepEqual(loadRun().mob,{x:21,y:8});
-  const restored=game();
-  assert.equal(restored.scene.status,'paused');
-  assert.equal(restored.scene.isCharged(),true);
-  restored.scene.resumeRun();
+  assert.equal(scene.status,'intro');
+  const initial=structuredClone(scene.snake);
+  scene.update(0,1000);
+  assert.deepEqual(scene.snake,initial);
+  assert.equal(scene.mob.sprite.setVisibleArgs[0],false);
+  scene.dismissTutorial();assert.equal(scene.status,'playing');
+  scene.runAvailable=true;
+  scene.applesCollected=4;
+  scene.snake=Array.from({length:7},(_,i)=>({x:15-i,y:8}));
+  scene.apple={x:16,y:8};scene.step();
+  assert.equal(scene.checkpoint,2);assert.equal(results.length,0);
+  scene.create();
+  assert.equal(scene.stage,2);assert.equal(scene.status,'intro');
+  assert.equal(scene.snake.length,8);assert.deepEqual(scene.snake[0],initial[0]);
+  assert.equal(scene.charge,5);assert.equal(loadRun().stage,2);
+  const restored=game();restored.scene.resumeRun();
+  assert.equal(restored.scene.status,'intro');
+  restored.scene.dismissTutorial();
+  almostCharged(restored.scene);restored.scene.step();
+  assert.equal(restored.scene.charge,10);assert.equal(restored.scene.snake.length,13);
+  restored.scene.snake=Array.from({length:13},(_,i)=>({x:20-i,y:8}));
   restored.scene.step();
-  assert.equal(restored.scene.status,'celebrating');
-  assert.equal(restored.scene.charge,0);
-  assert.equal(restored.scene.isCharged(),false);
-  assert.equal(restored.scene.applesCollected,10);
-  assert.equal(loadRun(),null);
+  assert.equal(restored.scene.status,'celebrating');assert.equal(restored.scene.charge,0);
   assert.equal(restored.results.length,0);
-  const stoppedSnake = structuredClone(restored.scene.snake);
-  for(let i=0;i<6;i++) restored.scene.update(0,170);
-  assert.equal(restored.results.length,0);
-  assert.deepEqual(restored.scene.snake,stoppedSnake);
-  assert.equal(restored.scene.mob.sprite.setVisibleArgs[0],false);
-  restored.scene.pauseRun();
-  const deathTime=restored.scene.victoryTime;
-  restored.scene.update(0,5000);
-  assert.equal(restored.scene.victoryTime,deathTime);
-  assert.equal(restored.results.length,0);
+  restored.scene.pauseRun();const time=restored.scene.victoryTime;
+  restored.scene.update(0,5000);assert.equal(restored.scene.victoryTime,time);
   restored.scene.resumeRun();
-  for(let i=0;i<7;i++) restored.scene.update(0,170);
-  assert.equal(restored.results.length,1);
-  assert.equal(restored.results[0].won,true);
-  assert.equal(restored.results[0].apples,10);
-  assert.equal(loadRun(),null);
-  restored.scene.update(0,170);
-  assert.equal(restored.results.length,1);
-  restored.scene.restartRun();restored.scene.create();
-  assert.equal(restored.scene.victoryTime,0);
-  assert.equal(restored.scene.mob.defeatedAt,null);
+  for(let i=0;i<13;i++)restored.scene.update(0,170);
+  assert.equal(restored.scene.checkpoint,3);assert.equal(restored.results.length,0);
+  restored.scene.create();
+  assert.equal(restored.scene.status,'intro');assert.equal(restored.scene.snake.length,13);
+  assert.equal(restored.scene.charge,0);assert.equal(restored.scene.mob.sprite.setVisibleArgs[0],false);
 });
 
-test('uncharged hit loses, retry clears charge, mob blocks apple placement',()=>{
-  storage.clear();
-  const {scene,results}=game();
-  scene.status='playing';
-  scene.snake=[{x:20,y:8},{x:19,y:8},{x:18,y:8}];
-  scene.step();
-  assert.equal(scene.status,'dying');
-  assert.equal(results.length,0);
-  for(let i=0;i<9;i++) scene.update(0,170);
-  assert.equal(results[0].won,false);
-  assert.match(results[0].reason,/10 яблок/);
+test('stage 2 death silently retries stage 2 with five apples; explicit new game resets checkpoint',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','2');
+  const {scene,results}=game();scene.dismissTutorial();
+  scene.snake=Array.from({length:13},(_,i)=>({x:27-i,y:8}));scene.step();
+  assert.equal(scene.status,'dying');assert.equal(scene.charge,0);
+  for(let i=0;i<9;i++)scene.update(0,170);
+  assert.equal(results.length,0);assert.equal(scene.checkpoint,2);
+  const reload=game();assert.equal(reload.scene.stage,2);assert.equal(reload.scene.canContinue(),true);
   scene.restartRun();scene.create();
-  assert.equal(scene.applesCollected,0);
-  assert.equal(scene.isCharged(),false);
+  assert.equal(scene.stage,2);assert.equal(scene.charge,5);assert.equal(scene.snake.length,8);
   assert.equal(scene.status,'ready');
-  scene.spawnApple();
-  assert.notDeepEqual(scene.apple,scene.mob.cell);
-  // A blocked cell must never be returned even when it would be the first candidate.
-  scene.mob.cell.x=9;scene.mob.cell.y=7;
-  scene.spawnApple();
-  assert.notDeepEqual(scene.apple,scene.mob.cell);
+  scene.onKeyDown({code:'KeyX',preventDefault(){}});assert.equal(scene.status,'playing');
+  scene.restartRun(true);scene.create();
+  assert.equal(scene.stage,1);assert.equal(scene.snake.length,3);assert.equal(scene.charge,0);
 });
 
-test('pause freezes snake, idle animation and sparks; walls remain lethal when charged',()=>{
-  storage.clear();
-  const {scene,results}=game();
-  almostCharged(scene);scene.step();scene.drawPieces();
-  scene.pauseRun();
-  const before=JSON.stringify([scene.snake,scene.glowTime,scene.animationTime]);
-  scene.update(0,170);
-  assert.equal(JSON.stringify([scene.snake,scene.glowTime,scene.animationTime]),before);
-  scene.resumeRun();
-  scene.snake=Array.from({length:13},(_,i)=>({x:27-i,y:8}));
-  scene.step();
-  assert.equal(results.length,0);
-  assert.equal(scene.charge,0);
-  assert.equal(scene.applesCollected,10);
-  for(let i=0;i<9;i++) scene.update(0,170);
-  assert.equal(results[0].won,false);
-  assert.match(results[0].reason,/стеной/);
+test('trap replaces bait only when facing it at three cells; warning gives time to turn',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const {scene,results}=game();scene.dismissTutorial();
+  scene.armTrap();assert.equal(scene.trapState,null);
+  scene.step();assert.equal(scene.trapState.age,0);assert.equal(scene.apple,null);
+  const snapshot=loadRun();assert.equal(snapshot.stage,3);assert.equal(snapshot.trap.age,0);
+  const restored=game();restored.scene.resumeRun();
+  assert.deepEqual(restored.scene.trapState,snapshot.trap);
+  restored.scene.pauseRun();restored.scene.update(0,5000);assert.equal(restored.scene.trapState.age,0);
+  restored.scene.resumeRun();restored.scene.step();assert.equal(restored.scene.status,'playing');
+  restored.scene.step();assert.equal(restored.scene.status,'playing');
+  restored.scene.step();assert.equal(restored.scene.status,'dying');
+  for(let i=0;i<6;i++)restored.scene.update(0,280);
+  assert.equal(restored.results.length,0);assert.equal(results.length,0);
+  restored.scene.restartRun();restored.scene.create();
+  assert.equal(restored.scene.stage,3);assert.equal(restored.scene.dodges,0);
+});
+
+test('three real side evasions use three trap kinds and finish training once',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const {scene,results}=game();scene.dismissTutorial();
+  for(let kind=0;kind<3;kind++) {
+    scene.snake=Array.from({length:13},(_,i)=>({x:14-i,y:8}));
+    scene.previousSnake=structuredClone(scene.snake);scene.direction={x:1,y:0};
+    scene.apple={x:17,y:8};scene.trapState=null;scene.armTrap();
+    assert.equal(scene.trapState.kind,kind);
+    scene.direction={x:0,y:-1};
+    for(let i=0;i<6+kind;i++)scene.step();
+    assert.equal(scene.dodges,kind+1);
+    if(kind<2)assert.equal(results.length,0);
+  }
+  assert.equal(results.length,1);assert.equal(results[0].won,true);assert.equal(results[0].apples,10);
+  assert.equal(scene.checkpoint,1);assert.equal(loadRun(),null);
+  scene.update(0,280);assert.equal(results.length,1);
+});
+
+test('no trap when facing away or both side exits are blocked',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const {scene}=game();scene.dismissTutorial();scene.apple={x:12,y:8};
+  scene.direction={x:0,y:1};scene.armTrap();assert.equal(scene.trapState,null);
+  scene.direction={x:1,y:0};scene.snake.push({x:9,y:7},{x:9,y:9},{x:8,y:9});
+  scene.armTrap();assert.equal(scene.trapState,null);
 });
 
 test('self collision animates before defeat, pauses, ignores turns and resets on retry',()=>{
@@ -175,30 +186,28 @@ test('self collision animates before defeat, pauses, ignores turns and resets on
   scene.resumeRun();
   for(let i=0;i<5;i++) scene.update(0,170);
   assert.deepEqual(scene.snake,snake);
-  assert.equal(results.length,1);
-  assert.match(results[0].reason,/хвостом/);
+  assert.equal(results.length,0);
   assert.equal(scene.headSprite.setAlphaArgs[0],0);
-  scene.update(0,170);
-  assert.equal(results.length,1);
   scene.restartRun();scene.create();
+  assert.equal(scene.status,'ready');
   assert.equal(scene.deathReason,'');
   assert.equal(scene.headSprite.setAlphaArgs[0],1);
   assert.equal(scene.tailSprite.setAlphaArgs[0],1);
 });
 
-test('legacy saves migrate without placing mob on snake; invalid new states rejected',()=>{
+test('legacy saves migrate and invalid trap snapshots are rejected',()=>{
   storage.clear();
   const old={snake:[{x:21,y:8},{x:20,y:8},{x:19,y:8}],direction:{x:1,y:0},apple:{x:10,y:7},score:0,started:true};
-  saveRun(old);
-  const {scene}=game();
-  assert.ok(scene.snake.every(c=>c.x!==scene.mob.cell.x||c.y!==scene.mob.cell.y));
-  assert.deepEqual(loadRun().mob,scene.mob.cell);
+  saveRun(old);const {scene}=game();assert.equal(scene.stage,1);assert.equal(loadRun().stage,1);
   for(const bad of [{...old,mob:old.apple},{...old,mob:old.snake[0]},{...old,mob:{x:99,y:8}}, {...old,apple:null}]) {
     saveRun(bad);assert.equal(loadRun(),null);
   }
-  almostCharged(scene);scene.step();
-  const charged=loadRun();
-  saveRun({...charged,apple:{x:2,y:2}});assert.equal(loadRun(),null);
+  saveRun(null);storage.set('mega-snake-training-checkpoint-v1','3');
+  const third=game().scene;third.dismissTutorial();third.step();third.step();
+  const trap=loadRun();assert.ok(trap.trap);
+  for(const change of [{age:99},{kind:4},{cell:{x:99,y:0}},{approach:{x:0,y:0}}]) {
+    saveRun({...trap,trap:{...trap.trap,...change}});assert.equal(loadRun(),null);
+  }
 });
 
 test('victory opens result with 3 staggered stars; map requires click; reward is not duplicated',async()=>{
@@ -220,11 +229,25 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
     .map(match=>[match[1],new Element()]));
   globalThis.HTMLElement=Element;
   globalThis.document={getElementById:id=>elements.get(id),createElement:()=>new Element(),activeElement:null};
-  globalThis.window={addEventListener(){},matchMedia:()=>({matches:false})};
+  const keyHandlers=[];
+  globalThis.window={addEventListener(name,fn,capture){if(name==='keydown')keyHandlers.push({fn,capture});},matchMedia:()=>({matches:false})};
   const {createMenu}=await import(moduleUrl(resolve('src/ui/menu.ts')));
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  elements.get('result-restart').click();
+  menu.setTutorial(1);
+  assert.equal(elements.get('tutorial-overlay').hidden,false);
+  const capture=keyHandlers.find(handler=>handler.capture).fn;
+  let stopped=false;
+  capture({code:'KeyP',repeat:true,preventDefault(){},stopImmediatePropagation(){stopped=true;}});
+  assert.equal(scene.status,'intro');
+  capture({code:'KeyP',repeat:false,preventDefault(){},stopImmediatePropagation(){stopped=true;}});
+  assert.equal(stopped,true);assert.equal(scene.status,'intro');
+  elements.get('tutorial-start').click();assert.equal(scene.status,'playing');
+  menu.setTraining(1,0);assert.equal(elements.get('charge-panel').hidden,true);
+  menu.setTraining(2,0);assert.equal(elements.get('charge-panel').hidden,false);
+  menu.setTutorial(null);assert.equal(elements.get('tutorial-overlay').hidden,true);
   const cells=elements.get('charge-segments').children;
   assert.equal(cells.length,10);
   menu.setCharge(7);

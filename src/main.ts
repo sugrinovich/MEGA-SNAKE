@@ -10,6 +10,8 @@ const scene = new GameScene({
   onChargeChange: (score) => menu?.setCharge(score),
   onReadyChange: (ready) => menu?.setReady(ready),
   onResult: (result) => menu?.showResult(result),
+  onTutorialChange: (stage) => menu?.setTutorial(stage),
+  onTrainingChange: (stage, dodges) => menu?.setTraining(stage, dodges),
 });
 createGame('game', scene);
 menu = createMenu(scene);

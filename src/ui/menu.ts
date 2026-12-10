@@ -7,6 +7,7 @@ import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
+import type { TrainingStage } from '../game/trainingProgress';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -22,6 +23,8 @@ export type MenuController = {
   setCharge: (score: number) => void;
   setReady: (ready: boolean) => void;
   showResult: (result: GameResult) => void;
+  setTutorial: (stage: TrainingStage | null) => void;
+  setTraining: (stage: TrainingStage, dodges: number) => void;
 };
 
 export function createMenu(scene: GameScene): MenuController {
@@ -42,6 +45,14 @@ export function createMenu(scene: GameScene): MenuController {
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
   const chargeMeter = element<HTMLElement>('charge-meter');
+  const tutorial = element<HTMLElement>('tutorial-overlay');
+  let tutorialStage: TrainingStage | null = null;
+  let currentStage: TrainingStage = 1;
+  const lessons = {
+    1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела. Жука на этом этапе нет.'],
+    2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
+    3: ['Увернись три раза', 'Яблоко превращается в ловушку, когда ты направляешься к нему и остаются три клетки. Жёлтый сигнал — поворачивай! Обойди шипы, хищный цветок и споровый гриб. Уклонение засчитается, когда ловушка исчезнет и ты окажешься в стороне.'],
+  } as const;
   const chargeHead = element<HTMLImageElement>('charge-head');
   chargeHead.src = chargeAbilityUrl;
   element<HTMLImageElement>('charge-head-lit').src = chargeAbilityUrl;
@@ -80,11 +91,11 @@ export function createMenu(scene: GameScene): MenuController {
     persist();
   }
 
-  function startRun(): void {
+  function startRun(fromBeginning = false): void {
     rewardGranted = false;
     profile.hasStartedGame = true;
     persist();
-    scene.restartRun();
+    scene.restartRun(fromBeginning);
   }
 
   const levelMap = createLevelMap(beginLevel, () => profile.stars);
@@ -95,6 +106,7 @@ export function createMenu(scene: GameScene): MenuController {
     hud.hidden = screen !== 'game' && screen !== 'pause' && screen !== 'result';
     hud.classList.toggle('is-paused', screen !== 'game');
     pauseButton.hidden = screen !== 'game';
+    tutorial.hidden = screen !== 'game' || tutorialStage === null;
     screens.pause.hidden = screen !== 'pause';
     screens.main.hidden = screen !== 'main';
     screens.lobby.hidden = screen !== 'lobby';
@@ -127,11 +139,12 @@ export function createMenu(scene: GameScene): MenuController {
   continueButton.addEventListener('click', () => openLobby('continue'));
   function beginLevel(): void {
     if (lobbyMode === 'new' || !scene.canContinue()) {
-      startRun();
+      startRun(lobbyMode === 'new');
     } else {
       scene.resumeRun();
     }
     screen = 'game';
+    lobbyMode = 'continue';
     render();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
@@ -190,6 +203,17 @@ export function createMenu(scene: GameScene): MenuController {
     render();
   });
   pauseButton.addEventListener('click', pause);
+  element<HTMLButtonElement>('tutorial-start').addEventListener('click', () => scene.dismissTutorial());
+  window.addEventListener('keydown', (event) => {
+    if (screen !== 'game') return;
+    if (tutorialStage === null) {
+      if (!event.repeat && scene.startCheckpoint()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      return;
+    }
+    if (event.code !== 'Tab' && event.code !== 'Enter' && event.code !== 'Space') event.preventDefault();
+    event.stopImmediatePropagation();
+    // Only the visible button confirms a lesson. Allow its keyboard activation.
+  }, true);
   gridInput.addEventListener('change', () => scene.setGridVisible(gridInput.checked));
 
   window.addEventListener('keydown', (event) => {
@@ -213,6 +237,22 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
+    setTutorial: (stage) => {
+      tutorialStage = stage;
+      if (stage !== null) {
+        element<HTMLElement>('tutorial-step').textContent = `ОБУЧЕНИЕ · ЭТАП ${stage} ИЗ 3`;
+        element<HTMLElement>('tutorial-title').textContent = lessons[stage][0];
+        element<HTMLElement>('tutorial-description').textContent = lessons[stage][1];
+      }
+      render();
+      if (!tutorial.hidden) element<HTMLButtonElement>('tutorial-start').focus({ preventScroll: true });
+    },
+    setTraining: (stage, dodges) => {
+      currentStage = stage;
+      element<HTMLElement>('charge-panel').hidden = stage !== 2;
+      element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 3`;
+      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : `Уклонения ${dodges} / 3`;
+    },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;
       const charge = Math.max(0, Math.min(score, SNAKE_SETTINGS.applesToCharge));
@@ -222,7 +262,7 @@ export function createMenu(scene: GameScene): MenuController {
       chargeMeter.style.setProperty('--charge-cutoff', `${100 - charge / SNAKE_SETTINGS.applesToCharge * 100}%`);
       chargeMeter.style.setProperty('--charge-strength', String(charge / SNAKE_SETTINGS.applesToCharge));
       chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
-      trainingGoal.textContent = charged ? 'Атакуй жука' : 'Собери яблоки';
+      if (currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;

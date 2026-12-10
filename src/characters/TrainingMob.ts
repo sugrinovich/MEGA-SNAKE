@@ -49,4 +49,9 @@ export class TrainingMob {
   defeat(time: number): void {
     this.defeatedAt = time;
   }
+
+  setVisible(visible: boolean): void {
+    this.sprite.setVisible(visible);
+    if (!visible) this.burst.clear();
+  }
 }
