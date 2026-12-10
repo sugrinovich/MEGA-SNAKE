@@ -20,6 +20,7 @@ export type SavedRun = {
   intro?: boolean;
   slow?: TimeSlowState;
   slowPassed?: number;
+  finishSurvivalTime?: number;
 };
 
 const KEY = 'mega-snake-run-v1';
@@ -55,7 +56,10 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (stage >= 3 && run.score !== SNAKE_SETTINGS.applesToCharge) return false;
   if (stage === 2 && run.score < TRAINING_SETTINGS.firstStageApples) return false;
   if (run.slowPassed !== undefined && (!Number.isInteger(run.slowPassed) || run.slowPassed < 0
-    || run.slowPassed >= TRAINING_SETTINGS.slowPassage.length || (stage !== 4 && run.slowPassed !== 0))) return false;
+    || run.slowPassed > TRAINING_SETTINGS.slowPassage.length || (stage !== 4 && run.slowPassed !== 0))) return false;
+  if (run.finishSurvivalTime !== undefined && (!Number.isFinite(run.finishSurvivalTime)
+    || run.finishSurvivalTime < 0 || run.finishSurvivalTime >= TRAINING_SETTINGS.finishSurvivalMs
+    || (run.finishSurvivalTime > 0 && (stage !== 4 || run.slowPassed !== TRAINING_SETTINGS.slowPassage.length)))) return false;
   if (run.charge !== undefined && (!Number.isInteger(run.charge) || run.charge < 0 || run.charge > SNAKE_SETTINGS.applesToCharge)) return false;
   if (run.dodges !== undefined && (!Number.isInteger(run.dodges) || run.dodges < 0 || run.dodges > 2)) return false;
   if (run.intro !== undefined && typeof run.intro !== 'boolean') return false;

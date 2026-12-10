@@ -13,6 +13,7 @@ export const TRAINING_SETTINGS = {
   trapWarningSteps: 1,
   trapLifetimes: [6, 7, 8],
   dodgesToWin: 3,
+  finishSurvivalMs: 3500,
   // Approach from the left: up, right past the first trap, then down.
   slowTraps: [{ x: 15, y: 8 }, { x: 14, y: 6 }, { x: 17, y: 7 }],
   slowPassage: [{ x: 14, y: 7 }, { x: 16, y: 7 }, { x: 16, y: 8 }],

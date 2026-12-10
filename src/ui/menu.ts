@@ -270,7 +270,7 @@ export function createMenu(scene: GameScene): MenuController {
       slowButton.hidden = stage !== 4;
       element<HTMLElement>('charge-panel').hidden = stage !== 2;
       element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 4`;
-      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Уклонения ${dodges} / 3` : `Проход ${dodges} / 3`;
+      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Уклонения ${dodges} / 3` : dodges === 3 ? 'Продержись 3,5 с' : `Проход ${dodges} / 3`;
     },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;

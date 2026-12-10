@@ -347,6 +347,25 @@ test('fourth lesson needs three passage points during slow time; close traps kil
   restored.scene.direction={x:1,y:0};restored.scene.step();restored.scene.step(); // 16,7: third trap one cell ahead
   assert.equal(restored.scene.slowPassed,2);
   restored.scene.direction={x:0,y:1};restored.scene.step(); // 16,8: safely past first trap
-  assert.equal(restored.results.length,1);assert.equal(restored.results[0].won,true);
-  assert.equal(restored.results[0].apples,10);assert.equal(restored.scene.checkpoint,1);
+  assert.equal(restored.results.length,0);assert.equal(restored.scene.slowPassed,3);
+  restored.scene.update(0,100);assert.equal(restored.scene.finishSurvivalTime,100);
+  restored.scene.pauseRun();restored.scene.update(0,1000);
+  assert.equal(restored.scene.finishSurvivalTime,100);
+  const final=game();final.scene.resumeRun();
+  assert.equal(final.scene.finishSurvivalTime,100);
+  // Keep moving safely away from the obstacle course while the real-time timer runs.
+  for(let i=0;i<33;i++) {
+    if(final.scene.snake[0].y >= 12) final.scene.onKeyDown({code:'ArrowRight',preventDefault(){}});
+    final.scene.update(0,100);
+  }
+  assert.equal(final.results.length,0);
+  final.scene.update(0,100);assert.equal(final.results.length,1);assert.equal(final.results[0].won,true);
+  assert.equal(final.results[0].apples,10);assert.equal(final.scene.checkpoint,1);
+  // A collision after checkpoint three must still fail, without awarding victory.
+  restored.scene.resumeRun();restored.scene.direction={x:-1,y:0};restored.scene.step();
+  assert.equal(restored.scene.status,'dying');
+  for(let i=0;i<25;i++)restored.scene.update(0,170);
+  assert.equal(restored.results.length,0);
+
+
 });
