@@ -13,4 +13,5 @@ export const TRAINING_SETTINGS = {
   trapWarningSteps: 1,
   trapLifetimes: [6, 7, 8],
   dodgesToWin: 3,
+  slowPassage: [{ x: 11, y: 9 }, { x: 12, y: 9 }, { x: 13, y: 9 }],
 } as const;

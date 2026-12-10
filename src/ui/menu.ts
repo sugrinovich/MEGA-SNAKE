@@ -59,6 +59,7 @@ export function createMenu(scene: GameScene): MenuController {
     1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела.'],
     2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
     3: ['Увернись три раза', 'Яблоко превращается в ловушку, когда ты направляешься к нему и остаётся одна клетка. Жёлтый сигнал — поворачивай! Обойди шипы, хищный цветок и споровый гриб. Уклонение засчитается, когда ловушка исчезнет и ты окажешься в стороне.'],
+    4: ['Замедли время', 'Впереди узкий проход между ловушками. Нажми пробел: на 5 секунд время замедлится. Пройди три светящиеся отметки слева направо, пока действует способность. Ловушки остаются опасными! После ошибки способность снова готова.'],
   } as const;
   const chargeHead = element<HTMLImageElement>('charge-head');
   chargeHead.src = chargeAbilityUrl;
@@ -257,7 +258,7 @@ export function createMenu(scene: GameScene): MenuController {
     setTutorial: (stage) => {
       tutorialStage = stage;
       if (stage !== null) {
-        element<HTMLElement>('tutorial-step').textContent = `ОБУЧЕНИЕ · ЭТАП ${stage} ИЗ 3`;
+        element<HTMLElement>('tutorial-step').textContent = `ОБУЧЕНИЕ · ЭТАП ${stage} ИЗ 4`;
         element<HTMLElement>('tutorial-title').textContent = lessons[stage][0];
         element<HTMLElement>('tutorial-description').textContent = lessons[stage][1];
       }
@@ -266,9 +267,10 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setTraining: (stage, dodges) => {
       currentStage = stage;
+      slowButton.hidden = stage !== 4;
       element<HTMLElement>('charge-panel').hidden = stage !== 2;
-      element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 3`;
-      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : `Уклонения ${dodges} / 3`;
+      element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 4`;
+      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Уклонения ${dodges} / 3` : `Проход ${dodges} / 3`;
     },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;

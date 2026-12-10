@@ -70,6 +70,8 @@ export class GameScene extends Phaser.Scene {
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
   private slow = new TimeSlow();
+  private slowPassed = 0;
+  private courseTraps: TrainingTrap[] = [];
   private retryCheckpoint = false;
   private status: GameStatus = 'intro';
   private statusBeforePause: 'intro' | 'ready' | 'playing' | 'celebrating' | 'dying' = 'ready';
@@ -122,6 +124,8 @@ export class GameScene extends Phaser.Scene {
     this.deathReason = '';
     this.stage = this.checkpoint;
     this.dodges = 0;
+    this.slowPassed = 0;
+    if (this.stage === 4) this.slow = new TimeSlow();
     this.trapState = null;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
@@ -155,6 +159,7 @@ export class GameScene extends Phaser.Scene {
       saveTrainingCheckpoint(this.stage);
       this.charge = this.stage === 2 ? (this.savedRun.charge ?? this.savedRun.score) : 0;
       this.dodges = this.savedRun.dodges ?? 0;
+      this.slowPassed = this.savedRun.slowPassed ?? 0;
       this.trapState = this.savedRun.trap ?? null;
       this.statusBeforePause = this.savedRun.started ? 'playing' : this.savedRun.intro === false ? 'ready' : 'intro';
       this.status = this.resumeOnCreate ? this.statusBeforePause : 'paused';
@@ -176,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.trap = new TrainingTrap(this);
+    this.courseTraps = this.stage === 4 ? TRAINING_SETTINGS.slowPassage.flatMap(() => [new TrainingTrap(this), new TrainingTrap(this)]) : [];
     this.updateSpriteSizes();
     this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
@@ -274,6 +280,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.stage === 4 && TRAINING_SETTINGS.slowPassage.some(gate => next.x === gate.x && Math.abs(next.y - gate.y) === 1)) {
+      this.beginDeath('Вы столкнулись с ловушкой');
+      return;
+    }
     if (this.trapState) {
       this.trapState.age += 1;
       if (!sameCell(this.direction, this.trapState.approach)) this.trapState.turned = true;
@@ -290,7 +300,7 @@ export class GameScene extends Phaser.Scene {
 
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
-    if (ateApple && this.stage !== 3) {
+    if (ateApple && this.stage < 3) {
       this.applesCollected += 1;
       this.charge = this.stage === 2 ? this.applesCollected : 0;
       this.apple = null;
@@ -319,9 +329,17 @@ export class GameScene extends Phaser.Scene {
         if (this.trapState.turned && Math.abs(next.x-this.trapState.cell.x)+Math.abs(next.y-this.trapState.cell.y) >= 2) this.dodges++;
         this.trapState = null;
         this.callbacks.onTrainingChange?.(this.stage, this.dodges);
-        if (this.dodges === TRAINING_SETTINGS.dodgesToWin) { this.finish('won', 'Все три этапа обучения пройдены'); return; }
+        if (this.dodges === TRAINING_SETTINGS.dodgesToWin) { this.advanceStage(4); return; }
       }
       this.armTrap();
+    }
+    if (this.stage === 4 && this.slow.remaining > 0 && sameCell(next, TRAINING_SETTINGS.slowPassage[this.slowPassed])) {
+      this.slowPassed++;
+      this.callbacks.onTrainingChange?.(this.stage, this.slowPassed);
+      if (this.slowPassed === TRAINING_SETTINGS.slowPassage.length) {
+        this.finish('won', 'Все четыре этапа обучения пройдены');
+        return;
+      }
     }
     if (this.apple === null && (this.stage !== 2 || !this.isCharged()) && !this.trapState) this.spawnApple();
     this.persistRun();
@@ -332,12 +350,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private notifyTraining(): void {
-    this.callbacks.onTrainingChange?.(this.stage, this.dodges);
+    this.callbacks.onTrainingChange?.(this.stage, this.stage === 4 ? this.slowPassed : this.dodges);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
   }
 
   activateSlow(): void {
-    if (this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
+    if (this.stage !== 4 || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.persistRun();
   }
@@ -423,6 +441,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnApple(): void {
+    if (this.stage === 4) return;
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     const reachable: Cell[] = [];
@@ -522,6 +541,18 @@ export class GameScene extends Phaser.Scene {
     if (this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);
     this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep);
+    this.courseTraps.forEach((trap, index) => {
+      const gate = TRAINING_SETTINGS.slowPassage[Math.floor(index / 2)];
+      trap.draw({cell: {x: gate.x, y: gate.y + (index % 2 === 0 ? -1 : 1)},
+        kind: Math.floor(index / 2) as 0 | 1 | 2, age: 2, turned: false, approach: {x: 1,y: 0}}, this.glowTime, this.layout, 0);
+    });
+    if (this.stage === 4) {
+      TRAINING_SETTINGS.slowPassage.forEach((gate, index) => {
+        const color = index < this.slowPassed ? 0x74ed9a : index === this.slowPassed ? 0x55fff0 : 0xffdc83;
+        this.chargeGraphics.lineStyle(cellSize * .06, color, .85)
+          .strokeCircle(boardX + (gate.x + .5) * cellSize, boardY + (gate.y + .5) * cellSize, cellSize * .3);
+      });
+    }
     const positions = this.snake.map((segment, index) => {
       const previous = this.previousSnake[index] ?? segment;
       const x = previous.x + (segment.x - previous.x) * progress;
@@ -695,7 +726,7 @@ export class GameScene extends Phaser.Scene {
       apple: this.apple,
       score: this.applesCollected,
       mob: this.stage === 2 ? this.mob.cell : undefined,
-      slow: this.slow.snapshot(),
+      slow: this.slow.snapshot(), slowPassed: this.slowPassed,
       stage: this.stage, charge: this.charge, dodges: this.dodges, trap: this.trapState,
       intro: this.status === 'intro',
       started: this.status === 'playing' || (this.status === 'paused' && this.statusBeforePause === 'playing'),

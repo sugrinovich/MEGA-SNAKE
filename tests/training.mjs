@@ -136,7 +136,7 @@ test('trap replaces bait only when facing it at one cell; next straight step is 
   assert.equal(restored.scene.stage,3);assert.equal(restored.scene.dodges,0);
 });
 
-test('three real side evasions use three trap kinds and finish training once',()=>{
+test('three real side evasions unlock the time slow lesson without a reward',()=>{
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
   const {scene,results}=game();scene.dismissTutorial();
   for(let kind=0;kind<3;kind++) {
@@ -149,9 +149,11 @@ test('three real side evasions use three trap kinds and finish training once',()
     assert.equal(scene.dodges,kind+1);
     if(kind<2)assert.equal(results.length,0);
   }
-  assert.equal(results.length,1);assert.equal(results[0].won,true);assert.equal(results[0].apples,10);
-  assert.equal(scene.checkpoint,1);assert.equal(loadRun(),null);
-  scene.update(0,280);assert.equal(results.length,1);
+  assert.equal(results.length,0);
+  assert.equal(scene.checkpoint,4);assert.equal(loadRun(),null);
+  scene.create();assert.equal(scene.stage,4);assert.equal(scene.status,'intro');
+  assert.equal(scene.snake.length,13);assert.equal(scene.slow.cooldown,0);
+
 });
 
 test('no trap when facing away or both side exits are blocked',()=>{
@@ -296,7 +298,7 @@ test('time slow lasts five seconds and recharges thirty seconds after activation
 });
 
 test('Space slows scene movement, ignores repeat, freezes on pause and survives reload',()=>{
-  storage.clear();
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
   const {scene}=game();scene.runAvailable=true;
   scene.activateSlow();assert.equal(scene.slow.remaining,0); // intro cannot spend ability
   scene.dismissTutorial();
@@ -319,4 +321,30 @@ test('Space slows scene movement, ignores repeat, freezes on pause and survives 
   saveRun({...save,slow:{remaining:5001,cooldown:30000}});assert.equal(loadRun(),null);
   saveRun({...save,slow:{remaining:4000,cooldown:0}});assert.equal(loadRun(),null);
   restored.restartRun(true);assert.equal(restored.slow.cooldown,0);
+});
+
+
+test('fourth lesson needs three passage points during slow time; close traps kill and retry restores ability',()=>{
+  storage.clear();
+  const early=game().scene;early.dismissTutorial();early.activateSlow();
+  assert.equal(early.slow.remaining,0);
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
+  const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
+  assert.equal(scene.courseTraps.length,6);assert.equal(scene.apple,null);
+  scene.step();scene.step();assert.equal(scene.status,'dying');
+  for(let i=0;i<9;i++)scene.update(0,170);
+  scene.create();assert.equal(scene.status,'ready');assert.equal(scene.slow.cooldown,0);
+  scene.startCheckpoint();
+  scene.step(); // 10,8
+  scene.direction={x:0,y:1};scene.step(); // 10,9
+  scene.direction={x:1,y:0};scene.step(); // 11,9 without slow: no credit
+  assert.equal(scene.slowPassed,0);assert.equal(results.length,0);
+  scene.restartRun();scene.create();scene.dismissTutorial();scene.activateSlow();
+  scene.step();scene.direction={x:0,y:1};scene.step();scene.direction={x:1,y:0};
+  scene.step();assert.equal(scene.slowPassed,1);
+  assert.equal(loadRun().slowPassed,1);
+  const restored=game();restored.scene.resumeRun();assert.equal(restored.scene.slowPassed,1);
+  restored.scene.step();restored.scene.step();
+  assert.equal(restored.results.length,1);assert.equal(restored.results[0].won,true);
+  assert.equal(restored.results[0].apples,10);assert.equal(restored.scene.checkpoint,1);
 });

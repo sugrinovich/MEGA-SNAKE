@@ -19,6 +19,7 @@ export type SavedRun = {
   trap?: TrapState | null;
   intro?: boolean;
   slow?: TimeSlowState;
+  slowPassed?: number;
 };
 
 const KEY = 'mega-snake-run-v1';
@@ -50,9 +51,11 @@ function isSavedRun(value: unknown): value is SavedRun {
   const [head, neck] = run.snake;
   if (!run.direction || run.direction.x !== head.x - neck.x || run.direction.y !== head.y - neck.y) return false;
   const stage = run.stage ?? (run.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
-  if (![1,2,3].includes(stage)) return false;
-  if (stage === 3 && run.score !== SNAKE_SETTINGS.applesToCharge) return false;
+  if (![1,2,3,4].includes(stage)) return false;
+  if (stage >= 3 && run.score !== SNAKE_SETTINGS.applesToCharge) return false;
   if (stage === 2 && run.score < TRAINING_SETTINGS.firstStageApples) return false;
+  if (run.slowPassed !== undefined && (!Number.isInteger(run.slowPassed) || run.slowPassed < 0
+    || run.slowPassed >= TRAINING_SETTINGS.slowPassage.length || (stage !== 4 && run.slowPassed !== 0))) return false;
   if (run.charge !== undefined && (!Number.isInteger(run.charge) || run.charge < 0 || run.charge > SNAKE_SETTINGS.applesToCharge)) return false;
   if (run.dodges !== undefined && (!Number.isInteger(run.dodges) || run.dodges < 0 || run.dodges > 2)) return false;
   if (run.intro !== undefined && typeof run.intro !== 'boolean') return false;
@@ -74,6 +77,7 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (run.stage !== undefined) {
     if (!run.started) return run.apple === null && !run.trap;
     if (stage === 2 && run.score === SNAKE_SETTINGS.applesToCharge) return run.apple === null && !run.trap;
+    if (stage === 4) return run.apple === null && !run.trap;
     if (stage === 3 && run.trap) return true;
     return isCell(run.apple) && !cells.has(`${run.apple.x},${run.apple.y}`);
   }
