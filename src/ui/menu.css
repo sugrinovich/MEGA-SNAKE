@@ -305,7 +305,7 @@ button { font: inherit; }
 .result-menu .result-score strong { font-size: 28px; }
 .result-menu .result-actions { gap: 10px; }
 .result-menu .menu-button { position: relative; justify-content: center; min-height: 56px; font-size: 15px; text-align: center; padding-inline: 38px; }
-.result-menu .menu-button > span { position: absolute; right: 20px; }
+.result-menu .menu-button > span { position: absolute; right: 32px; }
 .result-stars { display: flex; justify-content: center; gap: 12px; margin: 4px 0 8px; }
 .result-stars span {
   display: inline-block;
