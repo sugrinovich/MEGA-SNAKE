@@ -330,21 +330,23 @@ test('fourth lesson needs three passage points during slow time; close traps kil
   assert.equal(early.slow.remaining,0);
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
   const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
-  assert.equal(scene.courseTraps.length,6);assert.equal(scene.apple,null);
-  scene.step();scene.step();assert.equal(scene.status,'dying');
+  assert.equal(scene.courseTraps.length,3);assert.equal(scene.apple,null);
+  for(let i=0;i<6;i++)scene.step();assert.equal(scene.status,'dying');
   for(let i=0;i<9;i++)scene.update(0,170);
   scene.create();assert.equal(scene.status,'ready');assert.equal(scene.slow.cooldown,0);
   scene.startCheckpoint();
-  scene.step(); // 10,8
-  scene.direction={x:0,y:1};scene.step(); // 10,9
-  scene.direction={x:1,y:0};scene.step(); // 11,9 without slow: no credit
+  for(let i=0;i<5;i++)scene.step(); // 14,8: first trap one cell ahead
+  scene.direction={x:0,y:-1};scene.step(); // 14,7: second trap one cell ahead
   assert.equal(scene.slowPassed,0);assert.equal(results.length,0);
-  scene.restartRun();scene.create();scene.dismissTutorial();scene.activateSlow();
-  scene.step();scene.direction={x:0,y:1};scene.step();scene.direction={x:1,y:0};
-  scene.step();assert.equal(scene.slowPassed,1);
-  assert.equal(loadRun().slowPassed,1);
+  scene.restartRun();scene.create();scene.dismissTutorial();
+  for(let i=0;i<5;i++)scene.step();
+  scene.activateSlow();
+  scene.direction={x:0,y:-1};scene.step();
+  assert.equal(scene.slowPassed,1);assert.equal(loadRun().slowPassed,1);
   const restored=game();restored.scene.resumeRun();assert.equal(restored.scene.slowPassed,1);
-  restored.scene.step();restored.scene.step();
+  restored.scene.direction={x:1,y:0};restored.scene.step();restored.scene.step(); // 16,7: third trap one cell ahead
+  assert.equal(restored.scene.slowPassed,2);
+  restored.scene.direction={x:0,y:1};restored.scene.step(); // 16,8: safely past first trap
   assert.equal(restored.results.length,1);assert.equal(restored.results[0].won,true);
   assert.equal(restored.results[0].apples,10);assert.equal(restored.scene.checkpoint,1);
 });

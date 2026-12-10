@@ -181,7 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.trap = new TrainingTrap(this);
-    this.courseTraps = this.stage === 4 ? TRAINING_SETTINGS.slowPassage.flatMap(() => [new TrainingTrap(this), new TrainingTrap(this)]) : [];
+    this.courseTraps = this.stage === 4 ? TRAINING_SETTINGS.slowTraps.map(() => new TrainingTrap(this)) : [];
     this.updateSpriteSizes();
     this.setSkins(this.snakeTint, this.appleTint);
     this.drawPieces();
@@ -280,7 +280,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.stage === 4 && TRAINING_SETTINGS.slowPassage.some(gate => next.x === gate.x && Math.abs(next.y - gate.y) === 1)) {
+    if (this.stage === 4 && TRAINING_SETTINGS.slowTraps.some(cell => sameCell(next, cell))) {
       this.beginDeath('Вы столкнулись с ловушкой');
       return;
     }
@@ -542,9 +542,8 @@ export class GameScene extends Phaser.Scene {
     else this.mob.setVisible(false);
     this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep);
     this.courseTraps.forEach((trap, index) => {
-      const gate = TRAINING_SETTINGS.slowPassage[Math.floor(index / 2)];
-      trap.draw({cell: {x: gate.x, y: gate.y + (index % 2 === 0 ? -1 : 1)},
-        kind: Math.floor(index / 2) as 0 | 1 | 2, age: 2, turned: false, approach: {x: 1,y: 0}}, this.glowTime, this.layout, 0);
+      trap.draw({cell: TRAINING_SETTINGS.slowTraps[index],
+        kind: index as 0 | 1 | 2, age: 2, turned: false, approach: {x: 1,y: 0}}, this.glowTime, this.layout, 0);
     });
     if (this.stage === 4) {
       TRAINING_SETTINGS.slowPassage.forEach((gate, index) => {
