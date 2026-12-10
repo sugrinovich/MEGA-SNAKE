@@ -9,8 +9,8 @@ export const TRAINING_SETTINGS = {
   trapStepMs: 280,
   firstStageApples: 5,
   trapTransformMs: 240,
-  trapTriggerDistance: 3,
-  trapWarningSteps: 2,
+  trapTriggerDistance: 1,
+  trapWarningSteps: 1,
   trapLifetimes: [6, 7, 8],
   dodgesToWin: 3,
 } as const;
