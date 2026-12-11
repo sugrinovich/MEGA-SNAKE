@@ -8,7 +8,7 @@ export const TRAINING_SETTINGS = {
   chargeSparkPeriodMs: 700,
   trapStepMs: 280,
   firstStageApples: 5,
-  trapTransformMs: 240,
+  trapTransformMs: 120,
   trapTriggerDistance: 2,
   trapWarningSteps: 2,
   trapLifetimes: [6, 7, 8],

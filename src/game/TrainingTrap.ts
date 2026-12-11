@@ -16,7 +16,7 @@ export class TrainingTrap {
 
   constructor(scene: Phaser.Scene) {
     this.image = scene.add.image(0, 0, 'trap-0').setDepth(3).setVisible(false);
-    this.bait = scene.add.image(0, 0, 'apple').setDepth(4).setVisible(false);
+    this.bait = scene.add.image(0, 0, 'apple').setDepth(2).setVisible(false);
     this.effect = scene.add.graphics().setDepth(2);
   }
 
@@ -31,15 +31,16 @@ export class TrainingTrap {
     const warning = state.age < TRAINING_SETTINGS.trapWarningSteps;
     const pulse = (1 + Math.sin(time / 95)) / 2;
     const visualKind = skin === 'trap-spikes' ? 0 : skin === 'trap-flower' ? 1 : skin === 'trap-spores' ? 2 : state.kind;
-    this.image.setTexture(`trap-${visualKind}`).setPosition(x, y).setAlpha(warning ? .55 + pulse*.35 : 1)
+    this.image.setTexture(`trap-${visualKind}`).setPosition(x, y).setAlpha(warning ? .85 + pulse*.15 : 1)
       .setRotation(0).setDisplaySize(size*1.1, size*1.1);
     this.effect.lineStyle(size*.06, warning ? 0xffd65c : 0xf77c58, .7 + pulse*.3)
       .strokeRect(x-size*.46,y-size*.46,size*.92,size*.92);
     const transformation = Math.min(1, (state.age * TRAINING_SETTINGS.trapStepMs + stepElapsed) / TRAINING_SETTINGS.trapTransformMs);
     if (transformation < 1) {
-      this.bait.setVisible(true).setPosition(x, y).setAlpha(1-transformation)
+      this.bait.setVisible(true).setPosition(x, y).setAlpha(.25*(1-transformation))
         .setRotation(transformation * .6).setDisplaySize(size*(1+transformation*.35),size*(1-transformation*.5));
-      this.image.setAlpha(transformation).setDisplaySize(size*(.35+transformation*.75),size*(.35+transformation*.75));
+      // Reveal danger immediately. The fading apple must never cover an armed trap.
+      this.image.setAlpha(1).setDisplaySize(size*(.9+transformation*.2),size*(.9+transformation*.2));
       this.effect.lineStyle(size*.05,0xffefad,1-transformation)
         .strokeCircle(x,y,size*(.2+transformation*.5));
     }

@@ -519,3 +519,21 @@ test('each beetle follows its own closed route and faces every movement directio
     });
   }
 });
+
+
+test('trap is visible on activation and stays revealed after turning one cell away',()=>{
+  const {scene}=battleGame();
+  scene.battle.state.trapCooldown=0;scene.apple={x:12,y:8};
+  scene.step(); // head 10,8: trap two cells away
+  assert.ok(scene.trapState);assert.equal(scene.apple,null);
+  scene.timeSinceStep=0;scene.drawPieces(0);
+  assert.equal(scene.trap.image.setAlphaArgs[0],1);
+  assert.ok(scene.trap.bait.setAlphaArgs[0]<=.25);
+  scene.step(); // head 11,8: one cell away
+  scene.onKeyDown({code:'ArrowDown',preventDefault(){}});scene.step();
+  assert.equal(scene.status,'playing');assert.equal(scene.apple,null);
+  assert.ok(scene.trapState.turned);
+  scene.drawPieces();
+  assert.equal(scene.trap.bait.setVisibleArgs[0],false);
+  assert.equal(scene.trap.image.setVisibleArgs[0],true);
+});
