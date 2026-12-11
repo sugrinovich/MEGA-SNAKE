@@ -1,4 +1,5 @@
 import levelButtonUrl from './assets/level-button.png';
+import type { LevelId } from '../settings/battle';
 import { LEVEL_MAP } from '../settings/levels';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -7,7 +8,7 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-export function createLevelMap(onPlay: () => void, getStars: () => number) {
+export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (level: LevelId) => number) {
   const viewport = element<HTMLDivElement>('map-viewport');
   const previous = element<HTMLButtonElement>('map-prev');
   const next = element<HTMLButtonElement>('map-next');
@@ -19,6 +20,7 @@ export function createLevelMap(onPlay: () => void, getStars: () => number) {
   let wheelDelta = 0;
 
   const ratings: HTMLElement[] = [];
+  const nodes: HTMLButtonElement[] = [];
   viewport.replaceChildren();
   for (let page = 0; page < pageCount; page += 1) {
     const section = document.createElement('div');
@@ -28,18 +30,19 @@ export function createLevelMap(onPlay: () => void, getStars: () => number) {
     for (let slot = 0; slot < LEVEL_MAP.pageSize; slot += 1) {
       const level = page * LEVEL_MAP.pageSize + slot + 1;
       if (level > LEVEL_MAP.levelCount) break;
-      const playable = level === LEVEL_MAP.playableLevel;
+      const playable = level === 1 || (level === 2 && getStars(1) > 0);
       const button = document.createElement('button');
       button.type = 'button';
       button.id = `level-${level}`;
       button.className = `level-node${playable ? ' is-open' : ' is-closed'}`;
       button.disabled = !playable;
+      nodes.push(button);
       button.setAttribute('aria-label', `Уровень ${level}. ${playable ? 'Джунгли. Играть' : 'Пока закрыт'}`);
       button.style.left = `${(slot + 0.5) * 100 / LEVEL_MAP.pageSize}%`;
       button.style.top = `${LEVEL_MAP.trailHeights[slot]}%`;
       const number = document.createElement('strong'); number.textContent = String(level);
       const label = document.createElement('span'); label.className = 'level-node-label';
-      label.textContent = playable ? 'Джунгли' : 'Закрыт';
+      label.textContent = level === 1 ? 'Обучение' : level === 2 ? 'Тропа жуков' : 'Закрыт';
       const stars = document.createElement('span'); stars.className = 'level-stars';
       stars.dataset.level = String(level);
       ratings.push(stars);
@@ -47,7 +50,9 @@ export function createLevelMap(onPlay: () => void, getStars: () => number) {
       artwork.src = levelButtonUrl; artwork.alt = ''; artwork.className = 'level-node-art';
       artwork.draggable = false;
       button.append(artwork, number, label, stars);
-      if (playable) button.addEventListener('click', onPlay);
+      if (level === 1 || level === 2) button.addEventListener('click', () => {
+        if (level === 1 || getStars(1) > 0) onPlay(level);
+      });
       section.append(button);
     }
     viewport.append(section);
@@ -98,8 +103,16 @@ export function createLevelMap(onPlay: () => void, getStars: () => number) {
 
   return {
     open(): void {
+      nodes.forEach((button,index) => {
+        const level = index + 1;
+        const playable = level === 1 || (level === 2 && getStars(1) > 0);
+        button.disabled = !playable;
+        button.classList.toggle('is-open', playable);
+        button.classList.toggle('is-closed', !playable);
+        button.setAttribute('aria-label', `Уровень ${level}. ${playable ? 'Играть' : 'Пока закрыт'}`);
+      });
       for (const rating of ratings) {
-        const count = Number(rating.dataset.level) === LEVEL_MAP.playableLevel ? getStars() : 0;
+        const count = Number(rating.dataset.level) <= 2 ? getStars(Number(rating.dataset.level) as LevelId) : 0;
         rating.replaceChildren();
         rating.setAttribute('aria-label', `${count} из 3 звёзд`);
         for (let i = 0; i < 3; i += 1) {

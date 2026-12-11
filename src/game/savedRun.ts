@@ -1,3 +1,5 @@
+import { BATTLE, type LevelId } from '../settings/battle';
+import type { BattleState } from './BattleLevel';
 import { TIME_SLOW } from '../settings/abilities';
 import type { TimeSlowState } from './TimeSlow';
 import { TRAINING_SETTINGS } from '../settings/training';
@@ -7,6 +9,8 @@ import type { TrapState } from './TrainingTrap';
 
 type Cell = { x: number; y: number };
 export type SavedRun = {
+  level?: LevelId;
+  battle?: BattleState;
   snake: Cell[];
   direction: Cell;
   apple: Cell | null;
@@ -37,7 +41,7 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (!value || typeof value !== 'object') return false;
   const run = value as SavedRun;
   if (typeof run.started !== 'boolean' || !Number.isInteger(run.score)
-    || run.score < 0 || run.score > SNAKE_SETTINGS.applesToCharge
+    || run.score < 0 || run.score > (run.level === 2 ? SNAKE_SETTINGS.columns * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
     || !Array.isArray(run.snake) || run.snake.length !== SNAKE_SETTINGS.startingLength + run.score
     || !run.snake.every(isCell)) return false;
   if (run.slow !== undefined && (!run.slow || typeof run.slow !== 'object'
@@ -51,6 +55,27 @@ function isSavedRun(value: unknown): value is SavedRun {
     && Math.abs(cell.x - run.snake[index - 1].x) + Math.abs(cell.y - run.snake[index - 1].y) !== 1)) return false;
   const [head, neck] = run.snake;
   if (!run.direction || run.direction.x !== head.x - neck.x || run.direction.y !== head.y - neck.y) return false;
+  if (run.level !== undefined && run.level !== 1 && run.level !== 2) return false;
+  if (run.level === 2) {
+    if (run.stage !== 1 || run.dodges || run.slowPassed || run.finishSurvivalTime) return false;
+    if (!Number.isInteger(run.charge) || run.charge! < 0 || run.charge! > SNAKE_SETTINGS.applesToCharge) return false;
+    const battle = run.battle;
+    if (!battle || !Array.isArray(battle.patrols) || battle.patrols.length !== BATTLE.routes.length
+      || !Number.isFinite(battle.trapCooldown) || battle.trapCooldown < 0 || battle.trapCooldown > BATTLE.trapIntervalMs
+      || !Number.isSafeInteger(battle.trapCount) || battle.trapCount < 0) return false;
+    if (battle.patrols.some((p,i) => !p || !Number.isInteger(p.index) || p.index < 0 || p.index >= BATTLE.routes[i].length
+      || !Number.isFinite(p.elapsed) || p.elapsed < 0 || p.elapsed >= BATTLE.patrolStepMs || typeof p.dead !== 'boolean')) return false;
+    if (battle.patrols.every(p => p.dead)) return false;
+    const occupied = (cell: Cell) => cells.has(`${cell.x},${cell.y}`) || battle.patrols.some((p,i) => !p.dead && BATTLE.routes[i][p.index].x === cell.x && BATTLE.routes[i][p.index].y === cell.y);
+    if (run.trap != null) {
+      const t = run.trap;
+      if (!isCell(t.cell) || occupied(t.cell) || ![0,1,2].includes(t.kind) || !Number.isInteger(t.age) || t.age < 0 || t.age > 8
+        || typeof t.turned !== 'boolean' || !t.approach || !Number.isInteger(t.approach.x) || !Number.isInteger(t.approach.y)
+        || Math.abs(t.approach.x)+Math.abs(t.approach.y)!==1 || run.apple !== null) return false;
+    }
+    if (!run.started) return run.apple === null && !run.trap;
+    return !!run.trap || (isCell(run.apple) && !occupied(run.apple));
+  }
   const stage = run.stage ?? (run.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
   if (![1,2,3,4].includes(stage)) return false;
   if (stage >= 3 && run.score !== SNAKE_SETTINGS.applesToCharge) return false;

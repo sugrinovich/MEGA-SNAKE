@@ -237,6 +237,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  const secondLevel=elements.get('map-viewport').children[0].children[1];
+  assert.equal(secondLevel.disabled,true);
   for (const [kind, title] of [['snake','Облики змейки'],['apple','Облики яблока'],['beetle','Облики жука'],['trap','Облики ловушек']]) {
     elements.get(`open-${kind}-skins`).click();
     assert.equal(elements.get('inventory-overview').hidden,true);
@@ -287,12 +289,18 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   assert.equal(loadProfile().stars,3);
   elements.get('result-main').click();
   assert.equal(elements.get('map-menu').hidden,false);
+  assert.equal(secondLevel.disabled,false);
   assert.equal(elements.get('result-menu').hidden,true);
   elements.get('result-restart').click();
   menu.showResult({won:false,reason:'Стена',apples:2});
   assert.equal(stars.hidden,true);
   assert.equal(stars.children.length,0);
   assert.equal(loadProfile().apples,10);
+  elements.get('result-restart').click();
+  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
+  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
+  assert.equal(loadProfile().apples,30);
+  assert.deepEqual(loadProfile().levelStars,[3,3]);
 });
 
 test('time slow lasts five seconds and recharges thirty seconds after activation', async()=>{
@@ -407,4 +415,81 @@ test('trap loadout keeps three distinct owned skins and persists their order',as
   const {scene}=game();scene.setTrapSkins(profile.trap);scene.drawPieces();
   assert.equal(scene.courseTraps[0].image.setTextureArgs[0],'trap-2');
   assert.equal(scene.courseTraps[2].image.setTextureArgs[0],'trap-0');
+});
+
+function battleGame() {
+  storage.clear();
+  const run=game();run.scene.startLevel(2);run.scene.create();run.scene.startCheckpoint();
+  return run;
+}
+
+test('level two keeps all mechanics together, recharges after each kill, and rewards twenty',()=>{
+  const {scene,results}=battleGame();
+  assert.equal(scene.getLevel(),2);assert.equal(scene.battle.liveCells().length,3);
+  assert.equal(scene.slow.cooldown,0);
+  scene.applesCollected=9;scene.charge=9;
+  scene.snake=Array.from({length:12},(_,i)=>({x:18-i,y:8}));
+  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:19,y:8};
+  scene.step();assert.equal(scene.charge,10);assert.equal(scene.applesCollected,10);
+  assert.equal(scene.stage,1);assert.equal(scene.status,'playing'); // no tutorial stage change
+  scene.hitBattleMob(0);assert.equal(scene.charge,0);assert.equal(scene.battle.defeated,1);
+  const saved=loadRun();assert.equal(saved.level,2);assert.equal(saved.battle.patrols[0].dead,true);
+  const restored=game().scene;restored.resumeRun();
+  assert.equal(restored.getLevel(),2);assert.equal(restored.battle.defeated,1);assert.equal(restored.charge,0);
+  scene.charge=10;scene.hitBattleMob(1);assert.equal(scene.charge,0);assert.equal(results.length,0);
+  scene.charge=10;scene.hitBattleMob(2);assert.equal(scene.status,'celebrating');
+  assert.equal(loadRun(),null);
+  scene.pauseRun();scene.update(0,1000);assert.equal(scene.victoryTime,0);scene.resumeRun();
+  for(let i=0;i<11;i++)scene.update(0,170);
+  assert.equal(results.length,1);assert.equal(results[0].level,2);assert.equal(results[0].reward,20);
+  scene.update(0,170);assert.equal(results.length,1);
+});
+
+test('level two patrols move along routes, stop at occupied cells and respect slow time/pause',()=>{
+  const {scene}=battleGame();
+  scene.apple={x:26,y:14};
+  scene.battle.update(650,()=>false,()=>false);
+  assert.deepEqual(scene.battle.liveCells()[0],{x:6,y:3});
+  scene.battle.update(650,cell=>cell.x===7&&cell.y===3,()=>false);
+  assert.deepEqual(scene.battle.liveCells()[0],{x:6,y:3});
+  scene.activateSlow();const elapsed=scene.battle.state.patrols[0].elapsed;
+  scene.update(0,100);assert.equal(scene.battle.state.patrols[0].elapsed,elapsed+40);
+  scene.pauseRun();const frozen=structuredClone(scene.battle.state);scene.update(0,1000);
+  assert.deepEqual(scene.battle.state,frozen);
+});
+
+test('moving beetle hits an uncharged head; defeat ends entire level instead of checkpoint retry',()=>{
+  const {scene,results}=battleGame();
+  scene.snake=[{x:6,y:3},{x:6,y:2},{x:6,y:1}];scene.direction={x:0,y:1};
+  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:26,y:14};
+  scene.battle.state.patrols[0].elapsed=640;
+  scene.update(0,20);assert.equal(scene.status,'dying');
+  for(let i=0;i<9;i++)scene.update(0,170);
+  assert.equal(scene.status,'lost');assert.equal(results[0].won,false);assert.equal(results[0].reward,0);
+  scene.restartRun();scene.create();assert.equal(scene.status,'ready');
+  assert.equal(scene.battle.defeated,0);assert.equal(scene.snake.length,3);assert.equal(scene.charge,0);
+});
+
+test('charged snake can intercept a moving beetle and cannot kill the next without recharge',()=>{
+  const {scene}=battleGame();
+  scene.snake=[{x:6,y:3},{x:6,y:2},{x:6,y:1}];scene.direction={x:0,y:1};
+  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:26,y:14};scene.charge=10;
+  scene.battle.state.patrols[0].elapsed=640;scene.update(0,20);
+  assert.equal(scene.status,'playing');assert.equal(scene.battle.defeated,1);assert.equal(scene.charge,0);
+  scene.hitBattleMob(1);assert.equal(scene.status,'dying');assert.equal(scene.battle.defeated,1);
+});
+
+test('level two traps wait for interval and safe approach; battle save validation rejects damage',()=>{
+  const {scene}=battleGame();scene.apple={x:11,y:8};
+  scene.step();assert.equal(scene.trapState,null); // cooldown has not elapsed
+  scene.battle.state.trapCooldown=0;scene.apple={x:12,y:8};scene.step();
+  assert.ok(scene.trapState);assert.equal(scene.battle.state.trapCooldown,8000);
+  const saved=loadRun();assert.equal(saved.level,2);assert.equal(saved.trap.kind,0);
+  for(const battle of [{...saved.battle,patrols:[]},{...saved.battle,trapCooldown:-1},
+    {...saved.battle,patrols:saved.battle.patrols.map(p=>({...p,index:999}))}]) {
+    saveRun({...saved,battle});assert.equal(loadRun(),null);
+  }
+  saveRun(saved);const restored=game().scene;restored.resumeRun();
+  assert.deepEqual(restored.trapState,saved.trap);
+  restored.step();assert.equal(restored.status,'dying');
 });

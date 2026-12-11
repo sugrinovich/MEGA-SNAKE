@@ -13,7 +13,7 @@ export class TrainingMob {
     this.burst = scene.add.graphics().setDepth(6);
   }
 
-  draw(time: number, layout: { x: number; y: number; cellSize: number }): void {
+  draw(time: number, layout: { x: number; y: number; cellSize: number }, renderCell = this.cell): void {
     this.burst.clear();
     if (this.defeatedAt !== null) {
       const t = Math.min(1, Math.max(0, (time - this.defeatedAt) / TRAINING_SETTINGS.mobDeathMs));
@@ -40,8 +40,8 @@ export class TrainingMob {
     const breath = Math.sin(phase);
     const size = layout.cellSize * TRAINING_SETTINGS.mobSize;
     this.sprite.setPosition(
-      layout.x + (this.cell.x + 0.5) * layout.cellSize,
-      layout.y + (this.cell.y + 0.5) * layout.cellSize,
+      layout.x + (renderCell.x + 0.5) * layout.cellSize,
+      layout.y + (renderCell.y + 0.5) * layout.cellSize,
     ).setDisplaySize(size * (1 + breath * 0.035), size * (1 - breath * 0.035))
       .setRotation(Math.sin(phase * 0.5) * 0.045);
   }

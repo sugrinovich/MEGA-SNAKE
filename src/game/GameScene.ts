@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { BATTLE, type LevelId } from '../settings/battle';
+import { BattleLevel } from './BattleLevel';
 import { DEFAULT_TRAPS } from '../settings/skins';
 import { TimeSlow, type TimeSlowState } from './TimeSlow';
 import { SNAKE_SETTINGS } from '../settings/snake';
@@ -22,7 +24,7 @@ type Direction = Cell;
 type GameStatus = 'intro' | 'ready' | 'playing' | 'celebrating' | 'dying' | 'paused' | 'won' | 'lost';
 type BoardLayout = { x: number; y: number; cellSize: number };
 
-export type GameResult = { won: boolean; reason: string; apples: number };
+export type GameResult = { won: boolean; reason: string; apples: number; level?: LevelId; reward?: number };
 
 export type GameSceneCallbacks = {
   isGameActive: () => boolean;
@@ -30,6 +32,7 @@ export type GameSceneCallbacks = {
   onReadyChange: (ready: boolean) => void;
   onResult: (result: GameResult) => void;
   onTutorialChange?: (stage: TrainingStage | null) => void;
+  onLevelChange?: (level: LevelId, defeated: number) => void;
   onSlowChange?: (state: TimeSlowState) => void;
   onTrainingChange?: (stage: TrainingStage, dodges: number) => void;
 };
@@ -63,6 +66,8 @@ export class GameScene extends Phaser.Scene {
   private trapState: TrapState | null = null;
   private trap!: TrainingTrap;
   private savedRun = loadRun();
+  private level: LevelId = this.savedRun?.level ?? 1;
+  private battle: BattleLevel | null = null;
   private runAvailable = this.savedRun !== null || this.checkpoint > 1;
   private resumeOnCreate = false;
   private snake: Cell[] = [];
@@ -125,11 +130,11 @@ export class GameScene extends Phaser.Scene {
     this.victoryTime = 0;
     this.deathTime = 0;
     this.deathReason = '';
-    this.stage = this.checkpoint;
+    this.stage = this.level === 2 ? 1 : this.checkpoint;
     this.dodges = 0;
     this.slowPassed = 0;
     this.finishSurvivalTime = 0;
-    if (this.stage === 4) this.slow = new TimeSlow();
+    if (this.stage === 4 || this.level === 2) this.slow = new TimeSlow();
     this.trapState = null;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
@@ -144,13 +149,14 @@ export class GameScene extends Phaser.Scene {
     this.direction = DIRECTIONS.ArrowRight;
     this.turnQueue = [];
     this.apple = null;
-    this.status = this.retryCheckpoint ? 'ready' : 'intro';
+    this.status = this.level === 2 || this.retryCheckpoint ? 'ready' : 'intro';
     this.retryCheckpoint = false;
     this.applesCollected = checkpointScore;
     this.charge = this.stage === 2 ? checkpointScore : 0;
     this.timeSinceStep = 0;
 
     const savedMob = this.savedRun?.mob;
+    const savedBattle = this.savedRun?.battle;
     if (this.savedRun) {
       Object.assign(this.slow, this.savedRun.slow ?? { remaining: 0, cooldown: 0 });
       this.snake = this.savedRun.snake;
@@ -159,9 +165,8 @@ export class GameScene extends Phaser.Scene {
       this.apple = this.savedRun.apple;
       this.applesCollected = this.savedRun.score;
       this.stage = this.savedRun.stage ?? (this.savedRun.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
-      this.checkpoint = this.stage;
-      saveTrainingCheckpoint(this.stage);
-      this.charge = this.stage === 2 ? (this.savedRun.charge ?? this.savedRun.score) : 0;
+      if (this.level === 1) { this.checkpoint = this.stage; saveTrainingCheckpoint(this.stage); }
+      this.charge = this.level === 2 || this.stage === 2 ? (this.savedRun.charge ?? this.savedRun.score) : 0;
       this.dodges = this.savedRun.dodges ?? 0;
       this.slowPassed = this.savedRun.slowPassed ?? 0;
       this.finishSurvivalTime = this.savedRun.finishSurvivalTime ?? 0;
@@ -185,6 +190,7 @@ export class GameScene extends Phaser.Scene {
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
+    this.battle = this.level === 2 ? new BattleLevel(this,savedBattle) : null;
     this.trap = new TrainingTrap(this);
     this.courseTraps = this.stage === 4 ? TRAINING_SETTINGS.slowTraps.map(() => new TrainingTrap(this)) : [];
     this.updateSpriteSizes();
@@ -219,16 +225,17 @@ export class GameScene extends Phaser.Scene {
       this.deathTime += Math.min(delta, this.stepMs);
       this.drawPieces();
       if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) {
-        this.retryCheckpoint = true;
-        this.restartRun();
+        if (this.level === 2) this.finish('lost', this.deathReason);
+        else { this.retryCheckpoint = true; this.restartRun(); }
       }
       return;
     }
     if (this.status === 'celebrating') {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
-      if (this.victoryTime >= TRAINING_SETTINGS.victoryDelayMs) {
-        this.advanceStage(3);
+      if (this.victoryTime >= (this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
+        if (this.level === 2) this.finish('won', 'Все три жука побеждены');
+        else this.advanceStage(3);
       }
       return;
     }
@@ -237,6 +244,16 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.battle) {
+      this.battle.update(delta,
+        cell => this.snake.slice(1).some(part => sameCell(part,cell)) || (!!this.apple && sameCell(cell,this.apple)) || (!!this.trapState && sameCell(cell,this.trapState.cell)),
+        (cell,index) => {
+          if (!sameCell(cell,this.snake[0])) return false;
+          this.hitBattleMob(index);
+          return true;
+        });
+      if (this.status !== 'playing') { this.drawPieces(); return; }
+    }
     this.animationTime += Math.min(delta, this.stepMs);
     // A hidden tab or slow frame must not move the snake several cells at once.
     this.timeSinceStep += Math.min(delta, this.stepMs);
@@ -303,7 +320,9 @@ export class GameScene extends Phaser.Scene {
         return;
       }
     }
-    const hitMob = this.stage === 2 && sameCell(next, this.mob.cell);
+    const battleHit = this.battle?.at(next) ?? -1;
+    if (battleHit >= 0 && !this.isCharged()) { this.beginDeath('Жук опасен без заряда головы'); return; }
+    const hitMob = this.level === 1 && this.stage === 2 && sameCell(next, this.mob.cell);
     if (hitMob && !this.isCharged()) {
       this.beginDeath('Для атаки жука сначала соберите 10 яблок');
       return;
@@ -313,7 +332,7 @@ export class GameScene extends Phaser.Scene {
     this.snake.unshift(next);
     if (ateApple && this.stage < 3) {
       this.applesCollected += 1;
-      this.charge = this.stage === 2 ? this.applesCollected : 0;
+      this.charge = this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
       this.apple = null;
       this.callbacks.onChargeChange(this.charge);
     } else {
@@ -321,6 +340,15 @@ export class GameScene extends Phaser.Scene {
       if (ateApple) this.apple = null;
     }
 
+    if (this.battle) {
+      if (battleHit >= 0) this.hitBattleMob(battleHit);
+      if (this.status !== 'playing') return;
+      if (this.trapState && this.trapState.age >= TRAINING_SETTINGS.trapLifetimes[this.trapState.kind]) this.trapState = null;
+      if (this.battle.state.trapCooldown === 0) this.armTrap();
+      if (!this.apple && !this.trapState) this.spawnApple();
+      this.persistRun();
+      return;
+    }
     if (this.stage === 1 && this.applesCollected === TRAINING_SETTINGS.firstStageApples) {
       this.advanceStage(2);
       return;
@@ -353,17 +381,30 @@ export class GameScene extends Phaser.Scene {
     this.persistRun();
   }
 
+  private hitBattleMob(index: number): void {
+    if (!this.battle) return;
+    if (!this.isCharged()) { this.beginDeath('Жук опасен без заряда головы'); return; }
+    this.battle.defeat(index,this.glowTime);
+    this.resetCharge();
+    this.callbacks.onLevelChange?.(this.level,this.battle.defeated);
+    if (this.battle.defeated === BATTLE.routes.length) {
+      this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
+    } else this.persistRun();
+  }
+
   private isCharged(): boolean {
     return this.charge >= SNAKE_SETTINGS.applesToCharge;
   }
 
   private notifyTraining(): void {
+    this.callbacks.onLevelChange?.(this.level,this.battle?.defeated ?? 0);
+    if (this.level === 2) { this.callbacks.onTutorialChange?.(null); return; }
     this.callbacks.onTrainingChange?.(this.stage, this.stage === 4 ? this.slowPassed : this.dodges);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
   }
 
   activateSlow(): void {
-    if (this.stage !== 4 || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
+    if ((this.level !== 2 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.persistRun();
   }
@@ -398,7 +439,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private armTrap(): void {
-    if (this.stage !== 3 || !this.apple || this.trapState) return;
+    if ((this.level !== 2 && this.stage !== 3) || !this.apple || this.trapState) return;
     const head = this.snake[0];
     const distance = TRAINING_SETTINGS.trapTriggerDistance;
     if (this.apple.x !== head.x + this.direction.x * distance || this.apple.y !== head.y + this.direction.y * distance) return;
@@ -408,8 +449,9 @@ export class GameScene extends Phaser.Scene {
       const cell = { x: head.x + dir.x, y: head.y + dir.y };
       return this.isInsideBoard(cell) && !this.snake.slice(0,-1).some(part=>sameCell(part,cell));
     })) return;
-    this.trapState = { cell: this.apple, kind: Math.min(2,this.dodges) as 0|1|2, age: 0, turned: false, approach: {...this.direction} };
+    this.trapState = { cell: this.apple, kind: (this.battle ? this.battle.state.trapCount % 3 : Math.min(2,this.dodges)) as 0|1|2, age: 0, turned: false, approach: {...this.direction} };
     this.apple = null;
+    this.battle?.trapTriggered();
   }
 
   private resetCharge(): void {
@@ -452,6 +494,7 @@ export class GameScene extends Phaser.Scene {
     if (this.stage === 4) return;
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
+    this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
     const reachable: Cell[] = [];
     const visited = new Set<string>(occupied);
     const queue: Cell[] = [this.snake[0]];
@@ -546,7 +589,8 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
-    if (this.stage === 2) this.mob.draw(this.glowTime, this.layout);
+    this.battle?.draw(this.glowTime,this.layout);
+    if (this.level === 1 && this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);
     this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep, this.trapState ? this.trapSkins[this.trapState.kind] : undefined);
     this.courseTraps.forEach((trap, index) => {
@@ -702,6 +746,13 @@ export class GameScene extends Phaser.Scene {
     this.appleSprite.setTint(appleTint);
   }
 
+  getLevel(): LevelId { return this.level; }
+
+  startLevel(level: LevelId): void {
+    this.level = level;
+    this.restartRun(true);
+  }
+
   restartRun(fromBeginning = false): void {
     if (fromBeginning) { this.slow = new TimeSlow(); this.retryCheckpoint = false; this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.savedRun = null;
@@ -726,12 +777,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   canContinue(): boolean {
-    return this.runAvailable || this.checkpoint > 1;
+    return this.runAvailable || (this.level === 1 && this.checkpoint > 1);
   }
 
   private persistRun(): void {
     if (!this.runAvailable) return;
     saveRun({
+      level: this.level, battle: this.battle?.state,
       snake: this.snake,
       direction: this.direction,
       apple: this.apple,
@@ -751,9 +803,9 @@ export class GameScene extends Phaser.Scene {
 
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
-    if (status === 'won') { this.checkpoint = 1; saveTrainingCheckpoint(1); }
+    if (status === 'won' && this.level === 1) { this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.runAvailable = false;
     saveRun(null);
-    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected });
+    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, level: this.level, reward: status === 'won' ? (this.level === 2 ? BATTLE.reward : 10) : 0 });
   }
 }

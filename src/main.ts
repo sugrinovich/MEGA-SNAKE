@@ -8,6 +8,7 @@ let menu: MenuController | undefined;
 const scene = new GameScene({
   isGameActive: () => menu?.isPlaying() ?? false,
   onChargeChange: (score) => menu?.setCharge(score),
+  onLevelChange: (level, defeated) => menu?.setLevel(level, defeated),
   onSlowChange: (state) => menu?.setSlow(state),
   onReadyChange: (ready) => menu?.setReady(ready),
   onResult: (result) => menu?.showResult(result),

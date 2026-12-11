@@ -1,3 +1,4 @@
+import type { LevelId } from '../settings/battle';
 import type { TimeSlowState } from '../game/TimeSlow';
 import { TIME_SLOW } from '../settings/abilities';
 import slowIconUrl from './assets/time-slow.png';
@@ -23,6 +24,7 @@ function element<T extends HTMLElement>(id: string): T {
 
 export type MenuController = {
   isPlaying: () => boolean;
+  setLevel: (level: LevelId, defeated: number) => void;
   setSlow: (state: TimeSlowState) => void;
   setCharge: (score: number) => void;
   setReady: (ready: boolean) => void;
@@ -54,6 +56,7 @@ export function createMenu(scene: GameScene): MenuController {
   const chargeMeter = element<HTMLElement>('charge-meter');
   const tutorial = element<HTMLElement>('tutorial-overlay');
   let tutorialStage: TrainingStage | null = null;
+  let currentLevel: LevelId = 1;
   let currentStage: TrainingStage = 1;
   const lessons = {
     1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела.'],
@@ -107,7 +110,7 @@ export function createMenu(scene: GameScene): MenuController {
     scene.restartRun(fromBeginning);
   }
 
-  const levelMap = createLevelMap(beginLevel, () => profile.stars);
+  const levelMap = createLevelMap(beginLevel, level => profile.levelStars[level - 1]);
 
   function render(): void {
     overlay.hidden = screen === 'game';
@@ -146,8 +149,12 @@ export function createMenu(scene: GameScene): MenuController {
 
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
   continueButton.addEventListener('click', () => openLobby('continue'));
-  function beginLevel(): void {
-    if (lobbyMode === 'new' || !scene.canContinue()) {
+  function beginLevel(level: LevelId): void {
+    if (level !== scene.getLevel()) {
+      rewardGranted = false;
+      profile.hasStartedGame = true; persist();
+      scene.startLevel(level);
+    } else if (lobbyMode === 'new' || !scene.canContinue()) {
       startRun(lobbyMode === 'new');
     } else {
       scene.resumeRun();
@@ -246,6 +253,15 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
+    setLevel: (level, defeated) => {
+      currentLevel = level;
+      if (level === 2) {
+        slowButton.hidden = false;
+        element<HTMLElement>('charge-panel').hidden = false;
+        element<HTMLElement>('training-stage-label').textContent = 'УРОВЕНЬ 2 · ТРОПА ЖУКОВ';
+        trainingGoal.textContent = `Жуки ${defeated} / 3`;
+      }
+    },
     setSlow: ({ remaining, cooldown }) => {
       const active = remaining > 0;
       slowButton.classList.toggle('is-active', active);
@@ -282,13 +298,14 @@ export function createMenu(scene: GameScene): MenuController {
       chargeMeter.style.setProperty('--charge-cutoff', `${100 - charge / SNAKE_SETTINGS.applesToCharge * 100}%`);
       chargeMeter.style.setProperty('--charge-strength', String(charge / SNAKE_SETTINGS.applesToCharge));
       chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
-      if (currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
+      if (currentLevel === 1 && currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
+      readyHint.textContent = currentLevel === 2 ? 'Победи 3 жуков: 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
-    showResult: ({ won, reason, apples }) => {
-      if (won && !rewardGranted) { profile.apples += apples; profile.stars = 3; rewardGranted = true; persist(); }
+    showResult: ({ won, reason, apples, level = 1, reward = apples }) => {
+      if (won && !rewardGranted) { profile.apples += reward; profile.levelStars[level - 1] = 3; profile.stars = profile.levelStars[0]; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Раунд пройден!' : 'Попытка окончена';
       resultStars.hidden = !won;
       resultStars.replaceChildren();
@@ -301,8 +318,9 @@ export function createMenu(scene: GameScene): MenuController {
           resultStars.append(star);
         }
       }
-      resultReason.textContent = won ? `${reason}. Начислено ${apples} яблок.` : `${reason}. Награда не начислена.`;
-      resultScore.textContent = `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
+      resultReason.textContent = won ? `${reason}. Начислено ${reward} яблок.` : `${reason}. Награда не начислена.`;
+      resultScore.textContent = level === 2 ? `${apples}` : `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
+      element<HTMLElement>('result-level-label').textContent = `АРЕНА 0${level} · РЕЗУЛЬТАТ`;
       screen = 'result';
       render();
       element<HTMLButtonElement>('result-main').focus({ preventScroll: true });
