@@ -118,18 +118,18 @@ test('stage 2 death silently retries stage 2 with five apples; explicit new game
   assert.equal(scene.stage,1);assert.equal(scene.snake.length,3);assert.equal(scene.charge,0);
 });
 
-test('trap replaces bait only when facing it at one cell; next straight step is lethal',()=>{
+test('trap replaces bait only when facing it at two cells; player has two steps to evade',()=>{
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
   const {scene,results}=game();scene.dismissTutorial();
   scene.armTrap();assert.equal(scene.trapState,null);
-  scene.step();assert.equal(scene.trapState,null);
   scene.step();assert.equal(scene.trapState,null);
   scene.step();assert.equal(scene.trapState.age,0);assert.equal(scene.apple,null);
   const snapshot=loadRun();assert.equal(snapshot.stage,3);assert.equal(snapshot.trap.age,0);
   const restored=game();restored.scene.resumeRun();
   assert.deepEqual(restored.scene.trapState,snapshot.trap);
   restored.scene.pauseRun();restored.scene.update(0,5000);assert.equal(restored.scene.trapState.age,0);
-  restored.scene.resumeRun();restored.scene.step();assert.equal(restored.scene.status,'dying');
+  restored.scene.resumeRun();restored.scene.step();assert.equal(restored.scene.status,'playing');
+  restored.scene.step();assert.equal(restored.scene.status,'dying');
   for(let i=0;i<6;i++)restored.scene.update(0,280);
   assert.equal(restored.results.length,0);assert.equal(results.length,0);
   restored.scene.restartRun();restored.scene.create();
@@ -142,7 +142,7 @@ test('three real side evasions unlock the time slow lesson without a reward',()=
   for(let kind=0;kind<3;kind++) {
     scene.snake=Array.from({length:13},(_,i)=>({x:14-i,y:8}));
     scene.previousSnake=structuredClone(scene.snake);scene.direction={x:1,y:0};
-    scene.apple={x:15,y:8};scene.trapState=null;scene.armTrap();
+    scene.apple={x:16,y:8};scene.trapState=null;scene.armTrap();
     assert.equal(scene.trapState.kind,kind);
     scene.direction={x:0,y:-1};
     for(let i=0;i<6+kind;i++)scene.step();
@@ -158,7 +158,7 @@ test('three real side evasions unlock the time slow lesson without a reward',()=
 
 test('no trap when facing away or both side exits are blocked',()=>{
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
-  const {scene}=game();scene.dismissTutorial();scene.apple={x:10,y:8};
+  const {scene}=game();scene.dismissTutorial();scene.apple={x:11,y:8};
   scene.direction={x:0,y:1};scene.armTrap();assert.equal(scene.trapState,null);
   scene.direction={x:1,y:0};scene.snake.push({x:9,y:7},{x:9,y:9},{x:8,y:9});
   scene.armTrap();assert.equal(scene.trapState,null);
@@ -205,7 +205,7 @@ test('legacy saves migrate and invalid trap snapshots are rejected',()=>{
     saveRun(bad);assert.equal(loadRun(),null);
   }
   saveRun(null);storage.set('mega-snake-training-checkpoint-v1','3');
-  const third=game().scene;third.dismissTutorial();third.step();third.step();third.step();
+  const third=game().scene;third.dismissTutorial();third.step();third.step();
   const trap=loadRun();assert.ok(trap.trap);
   for(const change of [{age:99},{kind:4},{cell:{x:99,y:0}},{approach:{x:0,y:0}}]) {
     saveRun({...trap,trap:{...trap.trap,...change}});assert.equal(loadRun(),null);
@@ -482,7 +482,7 @@ test('charged snake can intercept a moving beetle and cannot kill the next witho
 test('level two traps wait for interval and safe approach; battle save validation rejects damage',()=>{
   const {scene}=battleGame();scene.apple={x:11,y:8};
   scene.step();assert.equal(scene.trapState,null); // cooldown has not elapsed
-  scene.battle.state.trapCooldown=0;scene.apple={x:12,y:8};scene.step();
+  scene.battle.state.trapCooldown=0;scene.apple={x:13,y:8};scene.step();
   assert.ok(scene.trapState);assert.equal(scene.battle.state.trapCooldown,8000);
   const saved=loadRun();assert.equal(saved.level,2);assert.equal(saved.trap.kind,0);
   for(const battle of [{...saved.battle,patrols:[]},{...saved.battle,trapCooldown:-1},
@@ -491,5 +491,25 @@ test('level two traps wait for interval and safe approach; battle save validatio
   }
   saveRun(saved);const restored=game().scene;restored.resumeRun();
   assert.deepEqual(restored.trapState,saved.trap);
+  restored.step();assert.equal(restored.status,'playing');
   restored.step();assert.equal(restored.status,'dying');
+});
+
+
+test('each beetle follows its own closed route and faces every movement direction',async()=>{
+  const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
+  const {scene}=battleGame();
+  const occupied=new Set();
+  BATTLE.routes.forEach(route=>route.forEach((cell,index)=>{
+    const key=`${cell.x},${cell.y}`;assert.equal(occupied.has(key),false);occupied.add(key);
+    const next=route[(index+1)%route.length];assert.equal(Math.abs(next.x-cell.x)+Math.abs(next.y-cell.y),1);
+  }));
+  for(let step=0;step<10;step++) {
+    const before=scene.battle.liveCells().map(cell=>({...cell}));
+    scene.battle.update(650,()=>false,()=>false);scene.battle.draw(0,scene.layout);
+    scene.battle.liveCells().forEach((cell,i)=>{
+      const angle=Math.atan2(cell.y-before[i].y,cell.x-before[i].x)-Math.PI/2;
+      assert.equal(scene.battle.mobs[i].sprite.setRotationArgs[0],angle);
+    });
+  }
 });

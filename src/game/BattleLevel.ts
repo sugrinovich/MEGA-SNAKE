@@ -14,6 +14,7 @@ export class BattleLevel {
   readonly state: BattleState;
   private readonly mobs: TrainingMob[];
   private readonly previous: Cell[];
+  private readonly headings: number[];
 
   constructor(scene: Phaser.Scene, saved?: BattleState) {
     this.state = saved ? structuredClone(saved) : {
@@ -21,6 +22,11 @@ export class BattleLevel {
       trapCooldown: BATTLE.trapIntervalMs, trapCount: 0,
     };
     this.mobs = this.state.patrols.map((patrol,i) => new TrainingMob(scene, {...BATTLE.routes[i][patrol.index]}));
+    this.headings = this.state.patrols.map((patrol,i) => {
+      const route = BATTLE.routes[i], current = route[patrol.index], next = route[(patrol.index+1)%route.length];
+      // The original beetle image faces down (+Y).
+      return Math.atan2(next.y-current.y,next.x-current.x)-Math.PI/2;
+    });
     this.previous = this.mobs.map(mob => ({...mob.cell}));
     this.state.patrols.forEach((patrol,i) => { if(patrol.dead) this.mobs[i].defeat(-10000); });
   }
@@ -49,6 +55,7 @@ export class BattleLevel {
       if(blocked(next)) continue;
       if(contact(next,i)) return;
       if(patrol.dead) continue;
+      this.headings[i] = Math.atan2(next.y-this.mobs[i].cell.y,next.x-this.mobs[i].cell.x)-Math.PI/2;
       patrol.index = nextIndex;
       Object.assign(this.mobs[i].cell,next);
     }
@@ -58,7 +65,7 @@ export class BattleLevel {
     this.mobs.forEach((mob,i) => {
       const t = Math.min(1,this.state.patrols[i].elapsed / BATTLE.patrolStepMs);
       const from = this.previous[i];
-      mob.draw(time,layout,{x:from.x+(mob.cell.x-from.x)*t,y:from.y+(mob.cell.y-from.y)*t});
+      mob.draw(time,layout,{x:from.x+(mob.cell.x-from.x)*t,y:from.y+(mob.cell.y-from.y)*t},this.headings[i]);
     });
   }
 
