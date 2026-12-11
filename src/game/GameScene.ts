@@ -442,14 +442,16 @@ export class GameScene extends Phaser.Scene {
     if ((this.level !== 2 && this.stage !== 3) || !this.apple || this.trapState) return;
     const head = this.snake[0];
     const distance = TRAINING_SETTINGS.trapTriggerDistance;
-    if (this.apple.x !== head.x + this.direction.x * distance || this.apple.y !== head.y + this.direction.y * distance) return;
+    const ahead = this.apple.x === head.x + this.direction.x * distance && this.apple.y === head.y + this.direction.y * distance;
+    const adjacent = Math.abs(this.apple.x-head.x)+Math.abs(this.apple.y-head.y) === 1;
+    if (!ahead && !adjacent) return;
     // Don't turn bait into a trap if the snake has no immediate side exit.
     const sides = [{x:-this.direction.y,y:this.direction.x},{x:this.direction.y,y:-this.direction.x}];
-    if (!sides.some(dir => {
+    if (ahead && !sides.some(dir => {
       const cell = { x: head.x + dir.x, y: head.y + dir.y };
       return this.isInsideBoard(cell) && !this.snake.slice(0,-1).some(part=>sameCell(part,cell));
     })) return;
-    this.trapState = { cell: this.apple, kind: (this.battle ? this.battle.state.trapCount % 3 : Math.min(2,this.dodges)) as 0|1|2, age: 0, turned: false, approach: {...this.direction} };
+    this.trapState = { cell: this.apple, kind: (this.battle ? this.battle.state.trapCount % 3 : Math.min(2,this.dodges)) as 0|1|2, age: 0, turned: adjacent, approach: {...this.direction} };
     this.apple = null;
     this.battle?.trapTriggered();
   }

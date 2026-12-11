@@ -483,7 +483,7 @@ test('level two traps wait for interval and safe approach; battle save validatio
   const {scene}=battleGame();scene.apple={x:11,y:8};
   scene.step();assert.equal(scene.trapState,null); // cooldown has not elapsed
   scene.battle.state.trapCooldown=0;scene.apple={x:13,y:8};scene.step();
-  assert.ok(scene.trapState);assert.equal(scene.battle.state.trapCooldown,8000);
+  assert.ok(scene.trapState);assert.equal(scene.battle.state.trapCooldown,16000);
   const saved=loadRun();assert.equal(saved.level,2);assert.equal(saved.trap.kind,0);
   for(const battle of [{...saved.battle,patrols:[]},{...saved.battle,trapCooldown:-1},
     {...saved.battle,patrols:saved.battle.patrols.map(p=>({...p,index:999}))}]) {
@@ -536,4 +536,19 @@ test('trap is visible on activation and stays revealed after turning one cell aw
   scene.drawPieces();
   assert.equal(scene.trap.bait.setVisibleArgs[0],false);
   assert.equal(scene.trap.image.setVisibleArgs[0],true);
+});
+
+
+test('traps wait sixteen seconds and reveal on cardinal pass-by but not diagonals',()=>{
+  const {scene}=battleGame();
+  scene.apple={x:10,y:7}; // after moving right, head passes directly below the apple
+  assert.equal(scene.battle.state.trapCooldown,16000);
+  for(let i=0;i<15;i++) scene.battle.update(1000,()=>true,()=>false);
+  scene.step();assert.equal(scene.trapState,null); // interval still not finished
+  scene.battle.update(1000,()=>true,()=>false);
+  scene.apple={x:11,y:7};scene.armTrap();assert.equal(scene.trapState,null); // diagonal to head 10,8
+  scene.step();assert.ok(scene.trapState);assert.equal(scene.trapState.turned,true);
+  assert.deepEqual(scene.trapState.cell,{x:11,y:7});assert.equal(scene.apple,null);
+  assert.equal(scene.battle.state.trapCooldown,16000);
+  scene.step();assert.equal(scene.status,'playing');assert.ok(scene.trapState);
 });

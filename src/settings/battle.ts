@@ -11,7 +11,7 @@ export type LevelId = 1 | 2;
 export const BATTLE = {
   reward: 20,
   patrolStepMs: 650,
-  trapIntervalMs: 8000,
+  trapIntervalMs: 16000,
   victoryDelayMs: 1800,
   routes: [
     // Long horizontal rectangle in the upper-left part of the arena.
