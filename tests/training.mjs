@@ -237,6 +237,17 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  for (const [kind, title] of [['snake','Облики змейки'],['apple','Облики яблока'],['beetle','Облики жука'],['trap','Облики ловушек']]) {
+    elements.get(`open-${kind}-skins`).click();
+    assert.equal(elements.get('inventory-overview').hidden,true);
+    assert.equal(elements.get('collection-title').textContent,title);
+    assert.ok(elements.get('skin-grid').children.length > 0);
+    assert.equal(elements.get('inventory-back').hidden,false);
+    assert.equal(elements.has('snake-category'),false);
+    elements.get('inventory-back').click();
+    assert.equal(elements.get('inventory-overview').hidden,false);
+    assert.equal(document.activeElement,elements.get(`open-${kind}-skins`));
+  }
   elements.get('result-restart').click();
   menu.setTutorial(1);
   assert.equal(elements.get('tutorial-overlay').hidden,false);
@@ -368,4 +379,15 @@ test('fourth lesson needs three passage points during slow time; close traps kil
   assert.equal(restored.results.length,0);
 
 
+});
+
+
+test('existing inventory retains purchases and receives base beetle and trap skins',async()=>{
+  storage.clear();
+  storage.set('mega-snake-profile-v1',JSON.stringify({apples:15,owned:['emerald','ruby','forest'],snake:'forest',apple:'ruby',stars:3}));
+  const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
+  const profile=loadProfile();
+  assert.equal(profile.snake,'forest');assert.equal(profile.apples,15);assert.equal(profile.stars,3);
+  assert.equal(profile.beetle,'jungle-beetle');assert.equal(profile.trap,'jungle-traps');
+  assert.ok(profile.owned.includes('jungle-beetle') && profile.owned.includes('jungle-traps'));
 });

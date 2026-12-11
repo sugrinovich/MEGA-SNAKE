@@ -2,6 +2,16 @@ import { buySkin, saveProfile, type Profile } from '../game/profile';
 import { SKINS } from '../settings/skins';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
+import beetleUrl from '../characters/jungle-beetle.png';
+import trapUrl from '../game/trap-flower.png';
+
+const categories = {
+  snake: { title: 'Облики змейки', label: 'ОБЛИК ЗМЕЙКИ', image: snakeHeadUrl },
+  apple: { title: 'Облики яблока', label: 'ОБЛИК ЯБЛОКА', image: appleUrl },
+  beetle: { title: 'Облики жука', label: 'ОБЛИК ЖУКА', image: beetleUrl },
+  trap: { title: 'Облики ловушек', label: 'ОБЛИК ЛОВУШЕК', image: trapUrl },
+};
+const kinds = ['snake', 'apple', 'beetle', 'trap'] as const;
 
 type Skin = typeof SKINS[number];
 type Category = Skin['kind'];
@@ -22,10 +32,6 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   const action = element<HTMLButtonElement>('skin-action');
   const close = element<HTMLButtonElement>('skin-close');
   const back = element<HTMLButtonElement>('inventory-back');
-  const tabs = {
-    snake: element<HTMLButtonElement>('snake-category'),
-    apple: element<HTMLButtonElement>('apple-category'),
-  };
   let category: Category | null = null;
   let inspected: Skin | null = null;
 
@@ -34,7 +40,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   }
 
   function preview(image: HTMLImageElement, skin: Skin): void {
-    image.src = skin.kind === 'snake' ? snakeHeadUrl : appleUrl;
+    image.src = categories[skin.kind].image;
     image.alt = '';
     image.style.filter = skin.filter;
   }
@@ -44,7 +50,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     const owned = profile.owned.includes(inspected.id);
     const selected = profile[inspected.kind] === inspected.id;
     element<HTMLElement>('skin-name').textContent = inspected.name;
-    element<HTMLElement>('skin-kind').textContent = inspected.kind === 'snake' ? 'ОБЛИК ЗМЕЙКИ' : 'ОБЛИК ЯБЛОКА';
+    element<HTMLElement>('skin-kind').textContent = categories[inspected.kind].label;
     preview(element<HTMLImageElement>('skin-preview'), inspected);
     element<HTMLElement>('skin-description').textContent = inspected.description;
     element<HTMLElement>('skin-price').hidden = owned;
@@ -70,12 +76,11 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     overview.hidden = category !== null;
     catalogue.hidden = category === null;
     back.hidden = category === null;
-    title.textContent = category === null ? 'Инвентарь' : category === 'snake' ? 'Облики змейки' : 'Облики яблока';
-    for (const kind of ['snake', 'apple'] as const) {
+    title.textContent = category === null ? 'Инвентарь' : categories[category].title;
+    for (const kind of kinds) {
       const skin = SKINS.find(s => s.id === profile[kind])!;
       preview(element<HTMLImageElement>(`${kind}-equipped-image`), skin);
       element<HTMLElement>(`${kind}-equipped-name`).textContent = skin.name;
-      tabs[kind].setAttribute('aria-pressed', String(category === kind));
     }
     grid.replaceChildren();
     for (const skin of SKINS.filter(s => s.kind === category)) {
@@ -98,15 +103,13 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     }
   }
 
-  for (const kind of ['snake', 'apple'] as const) {
-    for (const button of [tabs[kind], element<HTMLButtonElement>(`open-${kind}-skins`)]) {
-      button.addEventListener('click', () => {
-        category = kind;
-        message.textContent = '';
-        render();
-        tabs[kind].focus();
-      });
-    }
+  for (const kind of kinds) {
+    element<HTMLButtonElement>(`open-${kind}-skins`).addEventListener('click', () => {
+      category = kind;
+      message.textContent = '';
+      render();
+      back.focus();
+    });
   }
   back.addEventListener('click', () => {
     const previous = category;

@@ -127,32 +127,32 @@ button { font: inherit; }
 .lobby-header { margin-bottom: 24px; }
 .lobby-header #lobby-title { font-size: clamp(22px, 2vw, 28px); }
 .hub-intro { margin: 0 0 18px; color: #83522b; font-size: 13px; line-height: 1.5; }
-.inventory-overview { display: grid; gap: 16px; }
-.inventory-overview .hub-intro { margin-bottom: 0; }
+.inventory-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); justify-content: center; gap: 12px; }
+.inventory-overview .hub-intro { grid-column: 1 / -1; margin-bottom: 0; }
 .equipment-card {
   display: flex;
   align-items: center;
-  gap: 24px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  min-height: 136px;
-  padding: 26px 12%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 18px 14%;
   border: 0;
   border-radius: 36px;
   color: #542910;
-  background: transparent url('./assets/button.png') center / 100% 100% no-repeat;
-  text-align: left;
+  background: transparent url('./assets/panel.png') center / 100% 100% no-repeat;
+  text-align: center;
   cursor: pointer;
   transition: filter 120ms ease;
 }
-.equipment-card > img { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }
-.equipment-card > span { display: grid; gap: 6px; min-width: 0; }
+.equipment-card > img { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+.equipment-card > span { display: grid; gap: 3px; min-width: 0; }
 .equipment-card small { color: #895321; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
-.equipment-card strong { font-size: 21px; }
-.equipment-card span span { font-size: 12px; color: #79502c; }
+.equipment-card strong { font-size: 14px; overflow-wrap: anywhere; }
+.equipment-card span span { font-size: 10px; color: #79502c; }
 .equipment-card:hover, .equipment-card:focus-visible { outline: none; filter: brightness(1.12) drop-shadow(0 0 5px #527227); }
-.hub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
-.hub-tabs .menu-button { min-height: 48px; padding: 12px 16px; justify-content: center; font-size: 14px; }
-.hub-tabs [aria-pressed='true'] { filter: saturate(1.5) brightness(1.04); }
 .skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
 .skin-cell {
   display: grid;
@@ -176,7 +176,10 @@ button { font: inherit; }
 .skin-cell.is-equipped small { color: #345d20; font-weight: 800; }
 .skin-cell:hover, .skin-cell:focus-visible { outline: none; filter: brightness(1.12) drop-shadow(0 0 4px #527227); }
 .skin-cell.is-locked:hover, .skin-cell.is-locked:focus-visible { filter: grayscale(1) brightness(1.14) drop-shadow(0 0 4px #5c5533); }
-.inventory-back { margin-top: 22px; width: min(100%, 230px); min-height: 52px; font-size: 14px; }
+.skin-hub .panel-content { display: flex; flex-direction: column; }
+.inventory-header, .inventory-overview, #skin-catalogue { flex-shrink: 0; }
+#skin-catalogue { margin-bottom: 22px; }
+.inventory-back { margin: auto auto 0; justify-content: center; gap: 16px; width: min(100%, 230px); min-height: 52px; font-size: 14px; }
 .collection-message { margin-top: 16px; font-size: 12px; line-height: 1.5; color: #6e4826; }
 .collection-message:empty { display: none; }
 .skin-dialog {
@@ -266,11 +269,10 @@ button { font: inherit; }
   .lobby-menu { padding: 8px; }
   .panel-content { inset-inline: 15%; padding: 4px; }
   .menu-button { font-size: 15px; padding-inline: 24px; }
-  .hub-tabs { gap: 4px; }
-  .hub-tabs .menu-button { padding-inline: 12px; font-size: 12px; }
-  .equipment-card { gap: 12px; padding: 28px 12%; min-height: 140px; }
-  .equipment-card > img { width: 48px; height: 64px; }
-  .equipment-card strong { font-size: 16px; }
+  .equipment-card { gap: 4px; padding: 18px 10%; min-height: 0; }
+  .equipment-card > img { width: 36px; height: 36px; }
+  .equipment-card strong { font-size: 11px; }
+  .equipment-card span span { display: none; }
   .skin-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
   .skin-cell strong { font-size: 11px; }
   .skin-cell small { font-size: 10px; }
