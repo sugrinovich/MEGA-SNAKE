@@ -347,3 +347,7 @@ button { font: inherit; }
   .slow-ability { width: 210px; height: 64px; padding: 10px 24px; }
   .slow-ability img { width: 40px; height: 40px; }
 }
+
+.trap-slots { display: grid; gap: 6px; }
+.trap-slots .menu-button { min-height: 44px; font-size: 12px; padding: 10px 24px; }
+.trap-slots [aria-pressed='true'] { filter: brightness(1.15) saturate(1.4); }

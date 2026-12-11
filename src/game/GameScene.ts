@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DEFAULT_TRAPS } from '../settings/skins';
 import { TimeSlow, type TimeSlowState } from './TimeSlow';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
@@ -70,6 +71,7 @@ export class GameScene extends Phaser.Scene {
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
   private slow = new TimeSlow();
+  private trapSkins = [...DEFAULT_TRAPS];
   private slowPassed = 0;
   private finishSurvivalTime = 0;
   private courseTraps: TrainingTrap[] = [];
@@ -546,10 +548,10 @@ export class GameScene extends Phaser.Scene {
     this.chargeGraphics.clear();
     if (this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);
-    this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep);
+    this.trap.draw(this.trapState, this.glowTime, this.layout, this.timeSinceStep, this.trapState ? this.trapSkins[this.trapState.kind] : undefined);
     this.courseTraps.forEach((trap, index) => {
       trap.draw({cell: TRAINING_SETTINGS.slowTraps[index],
-        kind: index as 0 | 1 | 2, age: 2, turned: false, approach: {x: 1,y: 0}}, this.glowTime, this.layout, 0);
+        kind: index as 0 | 1 | 2, age: 2, turned: false, approach: {x: 1,y: 0}}, this.glowTime, this.layout, 0, this.trapSkins[index]);
     });
     if (this.stage === 4) {
       TRAINING_SETTINGS.slowPassage.forEach((gate, index) => {
@@ -684,6 +686,10 @@ export class GameScene extends Phaser.Scene {
       this.chargeGraphics.lineBetween(sx - ray, sy, sx + ray, sy);
       this.chargeGraphics.lineBetween(sx, sy - ray, sx, sy + ray);
     }
+  }
+
+  setTrapSkins(skins: string[]): void {
+    this.trapSkins = [...skins];
   }
 
   setSkins(snakeTint: number, appleTint: number): void {

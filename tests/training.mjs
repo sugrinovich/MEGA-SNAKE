@@ -388,6 +388,23 @@ test('existing inventory retains purchases and receives base beetle and trap ski
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const profile=loadProfile();
   assert.equal(profile.snake,'forest');assert.equal(profile.apples,15);assert.equal(profile.stars,3);
-  assert.equal(profile.beetle,'jungle-beetle');assert.equal(profile.trap,'jungle-traps');
-  assert.ok(profile.owned.includes('jungle-beetle') && profile.owned.includes('jungle-traps'));
+  assert.equal(profile.beetle,'jungle-beetle');assert.deepEqual(profile.trap,['trap-spikes','trap-flower','trap-spores']);
+  assert.ok(profile.owned.includes('jungle-beetle') && profile.owned.includes('trap-spikes'));
+});
+
+test('trap loadout keeps three distinct owned skins and persists their order',async()=>{
+  storage.clear();
+  const {loadProfile,saveProfile,equipTrap}=await import(moduleUrl(resolve('src/game/profile.ts')));
+  const profile=loadProfile();
+  assert.equal(equipTrap(profile,'trap-spores',0),true);
+  assert.deepEqual(profile.trap,['trap-spores','trap-flower','trap-spikes']);
+  assert.equal(equipTrap(profile,'ruby',1),false);
+  assert.equal(equipTrap(profile,'trap-spikes',3),false);
+  saveProfile(profile);assert.deepEqual(loadProfile().trap,profile.trap);
+  saveProfile({...profile,trap:['trap-spikes','trap-spikes','trap-spores']});
+  assert.deepEqual(loadProfile().trap,['trap-spikes','trap-flower','trap-spores']);
+  storage.set('mega-snake-training-checkpoint-v1','4');
+  const {scene}=game();scene.setTrapSkins(profile.trap);scene.drawPieces();
+  assert.equal(scene.courseTraps[0].image.setTextureArgs[0],'trap-2');
+  assert.equal(scene.courseTraps[2].image.setTextureArgs[0],'trap-0');
 });

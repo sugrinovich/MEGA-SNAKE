@@ -1,9 +1,12 @@
-import { buySkin, saveProfile, type Profile } from '../game/profile';
+import { buySkin, saveProfile, equipTrap, type Profile } from '../game/profile';
 import { SKINS } from '../settings/skins';
 import snakeHeadUrl from '../characters/snake-head.png';
 import appleUrl from '../game/apple.png';
 import beetleUrl from '../characters/jungle-beetle.png';
 import trapUrl from '../game/trap-flower.png';
+import spikesUrl from '../game/trap-spikes.png';
+import sporesUrl from '../game/trap-spores.png';
+const trapImages: Record<string, string> = { 'trap-spikes': spikesUrl, 'trap-flower': trapUrl, 'trap-spores': sporesUrl };
 
 const categories = {
   snake: { title: 'Облики змейки', label: 'ОБЛИК ЗМЕЙКИ', image: snakeHeadUrl },
@@ -34,13 +37,15 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   const back = element<HTMLButtonElement>('inventory-back');
   let category: Category | null = null;
   let inspected: Skin | null = null;
+  let trapSlot = 0;
+  const slots = element<HTMLDivElement>('trap-slots');
 
   function persist(): void {
     if (!saveProfile(profile)) message.textContent = 'Браузер не разрешил сохранение. Изменения доступны только в этой вкладке.';
   }
 
   function preview(image: HTMLImageElement, skin: Skin): void {
-    image.src = categories[skin.kind].image;
+    image.src = skin.kind === 'trap' ? trapImages[skin.id] : categories[skin.kind].image;
     image.alt = '';
     image.style.filter = skin.filter;
   }
@@ -48,7 +53,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   function renderDetails(): void {
     if (!inspected) return;
     const owned = profile.owned.includes(inspected.id);
-    const selected = profile[inspected.kind] === inspected.id;
+    const selected = inspected.kind === 'trap' ? profile.trap.includes(inspected.id) : profile[inspected.kind] === inspected.id;
     element<HTMLElement>('skin-name').textContent = inspected.name;
     element<HTMLElement>('skin-kind').textContent = categories[inspected.kind].label;
     preview(element<HTMLImageElement>('skin-preview'), inspected);
@@ -61,8 +66,18 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     element<HTMLElement>('skin-notice').textContent = !owned && profile.apples < inspected.price
       ? `Не хватает ${inspected.price - profile.apples} яблок. Их можно заработать на арене.`
       : owned ? '' : 'После покупки облик останется в инвентаре.';
-    action.textContent = selected ? 'Выбрано' : owned ? 'Выбрать' : 'Купить';
-    action.disabled = selected || (!owned && profile.apples < inspected.price);
+    slots.hidden = inspected.kind !== 'trap' || !owned;
+    slots.replaceChildren();
+    if (!slots.hidden) profile.trap.forEach((id, index) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'menu-button';
+      button.textContent = `${index + 1}: ${SKINS.find(s => s.id === id)!.name}`;
+      button.setAttribute('aria-pressed', String(trapSlot === index));
+      button.addEventListener('click', () => { trapSlot = index; renderDetails(); });
+      slots.append(button);
+    });
+    action.textContent = inspected.kind === 'trap' && owned ? `Выбрать в слот ${trapSlot + 1}` : selected ? 'Выбрано' : owned ? 'Выбрать' : 'Купить';
+    action.disabled = (selected && inspected.kind !== 'trap') || (!owned && profile.apples < inspected.price);
   }
 
   function openDetails(skin: Skin): void {
@@ -78,14 +93,14 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     back.hidden = category === null;
     title.textContent = category === null ? 'Инвентарь' : categories[category].title;
     for (const kind of kinds) {
-      const skin = SKINS.find(s => s.id === profile[kind])!;
+      const skin = SKINS.find(s => s.id === (kind === 'trap' ? profile.trap[0] : profile[kind]))!;
       preview(element<HTMLImageElement>(`${kind}-equipped-image`), skin);
-      element<HTMLElement>(`${kind}-equipped-name`).textContent = skin.name;
+      element<HTMLElement>(`${kind}-equipped-name`).textContent = kind === 'trap' ? 'Выбрано 3 / 3' : skin.name;
     }
     grid.replaceChildren();
     for (const skin of SKINS.filter(s => s.kind === category)) {
       const owned = profile.owned.includes(skin.id);
-      const selected = profile[skin.kind] === skin.id;
+      const selected = skin.kind === 'trap' ? profile.trap.includes(skin.id) : profile[skin.kind] === skin.id;
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.id = `skin-cell-${skin.id}`;
@@ -136,7 +151,8 @@ export function createInventory(profile: Profile, onSelect: () => void) {
       renderDetails();
       return;
     }
-    profile[inspected.kind] = inspected.id;
+    if (inspected.kind === 'trap') equipTrap(profile, inspected.id, trapSlot);
+    else profile[inspected.kind] = inspected.id;
     message.textContent = '';
     onSelect();
     persist();

@@ -20,7 +20,7 @@ export class TrainingTrap {
     this.effect = scene.add.graphics().setDepth(2);
   }
 
-  draw(state: TrapState | null, time: number, layout: { x: number; y: number; cellSize: number }, stepElapsed: number): void {
+  draw(state: TrapState | null, time: number, layout: { x: number; y: number; cellSize: number }, stepElapsed: number, skin?: string): void {
     this.effect.clear();
     this.image.setVisible(state !== null);
     this.bait.setVisible(false);
@@ -30,7 +30,8 @@ export class TrainingTrap {
     const y = layout.y + (state.cell.y + .5) * size;
     const warning = state.age < TRAINING_SETTINGS.trapWarningSteps;
     const pulse = (1 + Math.sin(time / 95)) / 2;
-    this.image.setTexture(`trap-${state.kind}`).setPosition(x, y).setAlpha(warning ? .55 + pulse*.35 : 1)
+    const visualKind = skin === 'trap-spikes' ? 0 : skin === 'trap-flower' ? 1 : skin === 'trap-spores' ? 2 : state.kind;
+    this.image.setTexture(`trap-${visualKind}`).setPosition(x, y).setAlpha(warning ? .55 + pulse*.35 : 1)
       .setRotation(0).setDisplaySize(size*1.1, size*1.1);
     this.effect.lineStyle(size*.06, warning ? 0xffd65c : 0xf77c58, .7 + pulse*.3)
       .strokeRect(x-size*.46,y-size*.46,size*.92,size*.92);
@@ -48,7 +49,7 @@ export class TrainingTrap {
       this.effect.fillStyle(0xfff2a7,1).fillCircle(x,y+size*.23,size*.045);
       return;
     }
-    if (state.kind === 0) {
+    if (visualKind === 0) {
       // Stone spikes rise and settle, with short impact rays.
       this.image.setDisplaySize(size*(1.02+pulse*.12),size*(.9+pulse*.3));
       for (let i=0;i<6;i++) {
@@ -57,7 +58,7 @@ export class TrainingTrap {
           .lineBetween(x+Math.cos(angle)*size*.35,y+Math.sin(angle)*size*.35,
             x+Math.cos(angle)*size*.6,y+Math.sin(angle)*size*.6);
       }
-    } else if (state.kind === 1) {
+    } else if (visualKind === 1) {
       // The flower snaps its jaws shut and opens again.
       this.image.setDisplaySize(size*1.1,size*(.65+pulse*.5)).setRotation(Math.sin(time/130)*.12);
     } else {
