@@ -504,7 +504,13 @@ test('each beetle follows its own closed route and faces every movement directio
     const key=`${cell.x},${cell.y}`;assert.equal(occupied.has(key),false);occupied.add(key);
     const next=route[(index+1)%route.length];assert.equal(Math.abs(next.x-cell.x)+Math.abs(next.y-cell.y),1);
   }));
-  for(let step=0;step<10;step++) {
+  const shapes=BATTLE.routes.map(route=>{
+    const minX=Math.min(...route.map(c=>c.x)),minY=Math.min(...route.map(c=>c.y));
+    return route.map(c=>`${c.x-minX},${c.y-minY}`).sort().join(';');
+  });
+  assert.equal(new Set(shapes).size,3); // shapes differ, not just their positions
+  BATTLE.routes.flat().forEach(c=>assert.ok(c.x>=0&&c.x<28&&c.y>=0&&c.y<16));
+  for(let step=0;step<Math.max(...BATTLE.routes.map(route=>route.length));step++) {
     const before=scene.battle.liveCells().map(cell=>({...cell}));
     scene.battle.update(650,()=>false,()=>false);scene.battle.draw(0,scene.layout);
     scene.battle.liveCells().forEach((cell,i)=>{

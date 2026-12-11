@@ -1,3 +1,12 @@
+// Expand axis-aligned corners into adjacent cells, closing the patrol loop.
+function patrol(corners: readonly (readonly [number, number])[]) {
+  return corners.flatMap(([x,y], index) => {
+    const [nextX,nextY] = corners[(index + 1) % corners.length];
+    const length = Math.abs(nextX-x) + Math.abs(nextY-y);
+    return Array.from({length}, (_,step) => ({x:x+Math.sign(nextX-x)*step,y:y+Math.sign(nextY-y)*step}));
+  });
+}
+
 export type LevelId = 1 | 2;
 export const BATTLE = {
   reward: 20,
@@ -5,8 +14,11 @@ export const BATTLE = {
   trapIntervalMs: 8000,
   victoryDelayMs: 1800,
   routes: [
-    [{x:5,y:3},{x:6,y:3},{x:7,y:3},{x:8,y:3},{x:8,y:4},{x:8,y:5},{x:7,y:5},{x:6,y:5},{x:5,y:5},{x:5,y:4}],
-    [{x:19,y:3},{x:20,y:3},{x:21,y:3},{x:22,y:3},{x:22,y:4},{x:22,y:5},{x:21,y:5},{x:20,y:5},{x:19,y:5},{x:19,y:4}],
-    [{x:18,y:11},{x:19,y:11},{x:20,y:11},{x:21,y:11},{x:21,y:12},{x:21,y:13},{x:20,y:13},{x:19,y:13},{x:18,y:13},{x:18,y:12}],
+    // Long horizontal rectangle in the upper-left part of the arena.
+    patrol([[5,3],[10,3],[10,5],[5,5]]),
+    // L-shaped loop: a short upper arm and a long vertical leg.
+    patrol([[19,3],[23,3],[23,4],[21,4],[21,7],[19,7]]),
+    // Three ascending steps with a return along the lower edge.
+    patrol([[18,10],[20,10],[20,11],[22,11],[22,12],[24,12],[24,14],[18,14]]),
   ],
 } as const;
