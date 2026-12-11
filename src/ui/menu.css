@@ -127,8 +127,9 @@ button { font: inherit; }
 .lobby-header { margin-bottom: 24px; }
 .lobby-header #lobby-title { font-size: clamp(22px, 2vw, 28px); }
 .hub-intro { margin: 0 0 18px; color: #83522b; font-size: 13px; line-height: 1.5; }
-.inventory-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); justify-content: center; gap: 12px; }
-.inventory-overview .hub-intro { grid-column: 1 / -1; margin-bottom: 0; }
+.inventory-overview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.inventory-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); justify-content: center; align-content: start; gap: 12px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 10px 10px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a77b41 transparent; }
+.inventory-overview .hub-intro { flex-shrink: 0; margin-bottom: 12px; }
 .equipment-card {
   display: flex;
   align-items: center;
@@ -176,9 +177,11 @@ button { font: inherit; }
 .skin-cell.is-equipped small { color: #345d20; font-weight: 800; }
 .skin-cell:hover, .skin-cell:focus-visible { outline: none; filter: brightness(1.12) drop-shadow(0 0 4px #527227); }
 .skin-cell.is-locked:hover, .skin-cell.is-locked:focus-visible { filter: grayscale(1) brightness(1.14) drop-shadow(0 0 4px #5c5533); }
-.skin-hub .panel-content { display: flex; flex-direction: column; }
-.inventory-header, .inventory-overview, #skin-catalogue { flex-shrink: 0; }
-#skin-catalogue { margin-bottom: 22px; }
+.skin-hub .panel-content { display: flex; flex-direction: column; overflow: hidden; }
+.inventory-header, .collection-message { flex-shrink: 0; }
+#skin-catalogue { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-bottom: 22px; }
+#skin-catalogue > .hub-intro { flex-shrink: 0; }
+#skin-grid { min-height: 0; overflow-y: auto; align-content: start; padding: 6px; overscroll-behavior: contain; }
 .inventory-back { margin: auto auto 0; justify-content: center; gap: 16px; width: min(100%, 230px); min-height: 52px; font-size: 14px; }
 .collection-message { margin-top: 16px; font-size: 12px; line-height: 1.5; color: #6e4826; }
 .collection-message:empty { display: none; }
