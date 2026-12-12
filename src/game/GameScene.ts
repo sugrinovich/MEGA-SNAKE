@@ -195,7 +195,8 @@ export class GameScene extends Phaser.Scene {
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.battle = this.level === 2 ? new BattleLevel(this,savedBattle) : null;
     this.courseTraps = this.trapCells.map(() => new TrainingTrap(this));
-    if (this.level !== 3 && this.apple && this.trapCells.some(trap => inTrapRange(this.apple!,trap))) {
+    if (this.apple && ((this.level !== 3 && this.trapCells.some(trap => inTrapRange(this.apple!,trap)))
+      || (this.level === 2 && BATTLE.routes.some(route=>route.some(cell=>sameCell(cell,this.apple!)))))) {
       this.apple = null;
       this.spawnApple();
     }
@@ -291,7 +292,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private get stepMs(): number { return this.stage === 3 ? TRAINING_SETTINGS.trapStepMs : SNAKE_SETTINGS.stepMs; }
+  private get stepMs(): number { return SNAKE_SETTINGS.stepMs; }
 
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.callbacks.isGameActive()) return;
@@ -519,6 +520,7 @@ export class GameScene extends Phaser.Scene {
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
+    const patrolCells = new Set(this.level === 2 ? BATTLE.routes.flat().map(cell=>`${cell.x},${cell.y}`) : []);
     const reachable: Cell[] = [];
     const risky: Cell[] = [];
     const distances = new Map<string,number>([[`${this.snake[0].x},${this.snake[0].y}`,0]]);
@@ -534,7 +536,7 @@ export class GameScene extends Phaser.Scene {
         visited.add(key);
         const distance = (distances.get(`${cell.x},${cell.y}`) ?? 0) + 1;
         distances.set(key,distance);
-        if (!this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
+        if (!patrolCells.has(key) && !this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
         else if (this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
         if (this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
       }

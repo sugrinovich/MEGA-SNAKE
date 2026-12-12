@@ -752,3 +752,31 @@ test('a legacy battle with four defeated beetles now proceeds straight to victor
   for(let i=0;i<18;i++)restored.scene.update(0,100);
   assert.equal(restored.results[0].won,true);assert.equal(restored.results[0].reward,20);
 });
+
+
+test('all levels and tutorial stages share the same base movement interval',()=>{
+  for(const stage of [1,2,3,4]) {
+    storage.clear();storage.set('mega-snake-training-checkpoint-v1',String(stage));
+    assert.equal(game().scene.stepMs,210);
+  }
+  assert.equal(battleGame().scene.stepMs,210);assert.equal(gauntletGame().scene.stepMs,210);
+});
+
+test('apples exclude every patrol cell but may spawn inside patrol loops; old route apples relocate',async()=>{
+  const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
+  const {scene}=battleGame();const routeCells=new Set(BATTLE.routes.flat().map(c=>`${c.x},${c.y}`));
+  // Block every non-route cell except an interior cell: the search must cross a route to reach it.
+  const interior={x:7,y:4};assert.equal(routeCells.has('7,4'),false);
+  const original=scene.snake;
+  scene.snake=[{x:4,y:4}];
+  for(let y=0;y<16;y++)for(let x=0;x<26;x++) {
+    const key=`${x},${y}`;
+    if(!routeCells.has(key) && key!=='7,4' && key!=='4,4')scene.snake.push({x,y});
+  }
+  scene.spawnApple();assert.deepEqual(scene.apple,interior);
+  scene.snake=original;scene.apple={x:7,y:3};scene.persistRun();
+  const restored=game().scene;assert.ok(restored.apple);assert.equal(routeCells.has(`${restored.apple.x},${restored.apple.y}`),false);
+  for(let i=0;i<100;i++) {
+    restored.spawnApple();assert.equal(routeCells.has(`${restored.apple.x},${restored.apple.y}`),false);
+  }
+});

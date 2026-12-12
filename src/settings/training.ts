@@ -6,7 +6,6 @@ export const TRAINING_SETTINGS = {
   victoryDelayMs: 2200,
   chargeSparkCount: 9,
   chargeSparkPeriodMs: 700,
-  trapStepMs: 280,
   firstStageApples: 5,
   dodgesToWin: 3,
   finishSurvivalMs: 3500,
