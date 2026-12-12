@@ -434,7 +434,7 @@ test('training passage replaces bait and advances after three ordered safe cross
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
   const {scene,results}=game();scene.dismissTutorial();
   assert.equal(scene.courseTraps.length,3);assert.equal(scene.apple,null);
-  for(let i=0;i<15;i++)scene.step();
+  for(let i=0;i<16;i++)scene.step();
   assert.equal(scene.dodges,3);assert.equal(scene.checkpoint,4);assert.equal(results.length,0);
   scene.create();assert.equal(scene.stage,4);assert.equal(scene.snake.length,13);
 });
@@ -485,7 +485,7 @@ test('fourth lesson requires slow time and preserves the final survival delay',(
   const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
   // The whole course must fit a single five-second activation, using real scene frames.
   scene.activateSlow();
-  for(let i=0;i<43;i++)scene.update(0,100);
+  for(let i=0;i<48;i++)scene.update(0,100);
   assert.equal(scene.status,'playing');assert.equal(scene.slowPassed,3);
   assert.equal(results.length,0);assert.ok(scene.slow.remaining>0);
   const elapsed=scene.finishSurvivalTime;
@@ -524,4 +524,17 @@ test('trap death resets tutorial checkpoint and cycle without repeating the less
   for(let i=0;i<14;i++)scene.update(0,100);
   scene.create();assert.equal(scene.stage,3);assert.equal(scene.status,'ready');assert.equal(scene.trapTime,0);
   assert.equal(scene.dodges,0);assert.equal(results.length,0);
+});
+
+
+test('lesson checkpoints are outside every attack zone; slow traps retain their positions',async()=>{
+  const {TRAINING_SETTINGS}=await import(moduleUrl(resolve('src/settings/training.ts')));
+  assert.deepEqual(TRAINING_SETTINGS.slowTraps,[{x:12,y:7},{x:15,y:9},{x:18,y:7}]);
+  for(const [points,traps] of [[TRAPS.trainingPassage,TRAPS.trainingCells],[TRAINING_SETTINGS.slowPassage,TRAINING_SETTINGS.slowTraps]]) {
+    for(const point of points) assert.ok(traps.every(trap=>!inTrapRange(point,trap)));
+  }
+  const [first,second,exit]=TRAINING_SETTINGS.slowPassage;
+  assert.ok(first.x>12 && first.x<15);
+  assert.ok(second.x>15 && second.x<18);
+  assert.ok(exit.x>18);
 });
