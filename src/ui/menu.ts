@@ -62,8 +62,8 @@ export function createMenu(scene: GameScene): MenuController {
   const lessons = {
     1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела.'],
     2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
-    3: ['Зоны ловушек', 'Сначала ловушки выключены, затем включаются после предупреждения. Их зона — клетка ловушки и четыре соседние клетки, диагонали безопасны. Зелёная зона безопасна, жёлтая предупреждает, красная атакует. Обойди ловушки и пройди три светящиеся отметки по порядку: они находятся вне опасных зон. Опасность проверяется по голове.'],
-    4: ['Замедли время', 'Нажми пробел: на 10 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Здесь ловушки постоянно активны: обходи красные зоны, замедление их не отключает. После ошибки способность снова готова.'],
+    3: ['Зоны ловушек', 'Сначала ловушки выключены, затем включаются после предупреждения. Их зона — клетка ловушки и четыре соседние клетки, диагонали безопасны. Зелёная зона безопасна, жёлтая предупреждает, красная атакует. Обойди ловушки и пройди три светящиеся отметки по порядку: они находятся вне опасных зон. После последней продержись ещё 3,5 секунды. Опасность проверяется по голове.'],
+    4: ['Замедли время', 'Нажми пробел: на 8 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Здесь ловушки постоянно активны: обходи красные зоны, замедление их не отключает. После ошибки способность снова готова.'],
   } as const;
   const chargeHead = element<HTMLImageElement>('charge-head');
   chargeHead.src = chargeAbilityUrl;
@@ -270,7 +270,7 @@ export function createMenu(scene: GameScene): MenuController {
       const label = active ? `Замедление · ${Math.ceil(remaining / 1000)} с` : cooldown > 0 ? `Зарядка · ${Math.ceil(cooldown / 1000)} с` : 'Готово · Пробел';
       const status = element<HTMLElement>('slow-status');
       if (status.textContent !== label) status.textContent = label;
-      element<HTMLElement>('slow-fill').style.width = `${100 * (active ? remaining / TIME_SLOW.durationMs : 1 - cooldown / TIME_SLOW.cooldownMs)}%`;
+      element<HTMLElement>('slow-fill').style.width = `${100 * (active ? remaining / (currentLevel === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs) : 1 - cooldown / TIME_SLOW.cooldownMs)}%`;
       slowButton.setAttribute('aria-label', `Поток времени. ${label}`);
     },
     setTutorial: (stage) => {
@@ -288,7 +288,7 @@ export function createMenu(scene: GameScene): MenuController {
       slowButton.hidden = stage !== 4;
       element<HTMLElement>('charge-panel').hidden = stage !== 2;
       element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 4`;
-      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Проход ${dodges} / 3` : dodges === TRAINING_SETTINGS.slowPassage.length ? 'Продержись 3,5 с' : `Проход ${dodges} / ${TRAINING_SETTINGS.slowPassage.length}`;
+      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? (dodges === TRAINING_SETTINGS.dodgesToWin ? 'Продержись 3,5 с' : `Проход ${dodges} / 3`) : dodges === TRAINING_SETTINGS.slowPassage.length ? 'Продержись 3,5 с' : `Проход ${dodges} / ${TRAINING_SETTINGS.slowPassage.length}`;
     },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;

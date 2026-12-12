@@ -43,11 +43,12 @@ function isSavedRun(value: unknown): value is SavedRun {
     || run.score < 0 || run.score > (run.level === 2 ? SNAKE_SETTINGS.columns * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
     || !Array.isArray(run.snake) || run.snake.length !== SNAKE_SETTINGS.startingLength + run.score
     || !run.snake.every(isCell)) return false;
+  const slowDuration = run.level !== 2 && run.stage === 4 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs;
   if (run.slow !== undefined && (!run.slow || typeof run.slow !== 'object'
     || !Number.isFinite(run.slow.remaining) || !Number.isFinite(run.slow.cooldown)
-    || run.slow.remaining < 0 || run.slow.remaining > TIME_SLOW.durationMs
+    || run.slow.remaining < 0 || run.slow.remaining > slowDuration
     || run.slow.cooldown < 0 || run.slow.cooldown > TIME_SLOW.cooldownMs
-    || (run.slow.remaining > 0 && Math.abs(run.slow.cooldown - run.slow.remaining - (TIME_SLOW.cooldownMs - TIME_SLOW.durationMs)) > .01))) return false;
+    || (run.slow.remaining > 0 && Math.abs(run.slow.cooldown - run.slow.remaining - (TIME_SLOW.cooldownMs - slowDuration)) > .01))) return false;
   if (run.trapTime !== undefined && (!Number.isFinite(run.trapTime) || run.trapTime < 0 || run.trapTime > Number.MAX_SAFE_INTEGER)) return false;
   const cells = new Set(run.snake.map(cell => `${cell.x},${cell.y}`));
   if (cells.size !== run.snake.length) return false;
@@ -77,9 +78,9 @@ function isSavedRun(value: unknown): value is SavedRun {
     || run.slowPassed > TRAINING_SETTINGS.slowPassage.length || (stage !== 4 && run.slowPassed !== 0))) return false;
   if (run.finishSurvivalTime !== undefined && (!Number.isFinite(run.finishSurvivalTime)
     || run.finishSurvivalTime < 0 || run.finishSurvivalTime >= TRAINING_SETTINGS.finishSurvivalMs
-    || (run.finishSurvivalTime > 0 && (stage !== 4 || run.slowPassed !== TRAINING_SETTINGS.slowPassage.length)))) return false;
+    || (run.finishSurvivalTime > 0 && !((stage === 3 && run.dodges === TRAINING_SETTINGS.dodgesToWin) || (stage === 4 && run.slowPassed === TRAINING_SETTINGS.slowPassage.length))))) return false;
   if (run.charge !== undefined && (!Number.isInteger(run.charge) || run.charge < 0 || run.charge > SNAKE_SETTINGS.applesToCharge)) return false;
-  if (run.dodges !== undefined && (!Number.isInteger(run.dodges) || run.dodges < 0 || run.dodges > 2)) return false;
+  if (run.dodges !== undefined && (!Number.isInteger(run.dodges) || run.dodges < 0 || run.dodges > TRAINING_SETTINGS.dodgesToWin)) return false;
   if (run.intro !== undefined && typeof run.intro !== 'boolean') return false;
   if (run.stage !== undefined) {
     if (stage === 1 && run.score >= TRAINING_SETTINGS.firstStageApples) return false;
@@ -118,11 +119,13 @@ export function loadRun(): SavedRun | null {
       value.trapTime = 0;
       delete value.trap;
     }
-    // Preserve attempts saved while the previous five-second effect was active.
-    const previousSlowDuration = 5000;
-    if (value?.slow && value.slow.remaining > 0 && value.slow.remaining <= previousSlowDuration
-      && Math.abs(value.slow.cooldown - value.slow.remaining - (TIME_SLOW.cooldownMs - previousSlowDuration)) < .01) {
-      value.slow.remaining += TIME_SLOW.durationMs - previousSlowDuration;
+    // Preserve attempts with an active effect from previous duration settings.
+    if (value?.slow && value.slow.remaining > 0) {
+      const duration = value.level !== 2 && value.stage === 4 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs;
+      const oldDuration = TIME_SLOW.cooldownMs - value.slow.cooldown + value.slow.remaining;
+      if ([5000, TIME_SLOW.durationMs].includes(oldDuration) && oldDuration !== duration) {
+        value.slow.remaining = Math.max(0,value.slow.remaining + duration - oldDuration);
+      }
     }
     return isSavedRun(value) ? value : null;
   } catch {

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
 import { DEFAULT_TRAPS } from '../settings/skins';
+import { TIME_SLOW } from '../settings/abilities';
 import { TimeSlow, type TimeSlowState } from './TimeSlow';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import snakeHeadUrl from '../characters/snake-head.png';
@@ -218,7 +219,8 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.callbacks.isGameActive() || !['intro', 'playing', 'ready', 'celebrating', 'dying'].includes(this.status)) return;
-    const finishing = this.stage === 4 && this.slowPassed === TRAINING_SETTINGS.slowPassage.length;
+    const finishing = (this.stage === 3 && this.dodges === TRAINING_SETTINGS.dodgesToWin)
+      || (this.stage === 4 && this.slowPassed === TRAINING_SETTINGS.slowPassage.length);
     const realDelta = Math.min(delta, this.stepMs);
     if (this.status === 'playing') {
       delta = this.slow.advance(Math.min(delta, this.stepMs));
@@ -274,7 +276,10 @@ export class GameScene extends Phaser.Scene {
       this.drawPieces(this.timeSinceStep / this.stepMs);
       if (finishing) {
         this.finishSurvivalTime += realDelta;
-        if (this.finishSurvivalTime >= TRAINING_SETTINGS.finishSurvivalMs) this.finish('won', 'Все четыре этапа обучения пройдены');
+        if (this.finishSurvivalTime >= TRAINING_SETTINGS.finishSurvivalMs) {
+          if (this.stage === 3) this.advanceStage(4);
+          else this.finish('won', 'Все четыре этапа обучения пройдены');
+        }
       }
     }
   }
@@ -362,10 +367,9 @@ export class GameScene extends Phaser.Scene {
       this.drawPieces(0);
       return;
     }
-    if (this.stage === 3 && sameCell(next, TRAPS.trainingPassage[this.dodges])) {
+    if (this.stage === 3 && this.dodges < TRAINING_SETTINGS.dodgesToWin && sameCell(next, TRAPS.trainingPassage[this.dodges])) {
       this.dodges++;
       this.callbacks.onTrainingChange?.(this.stage, this.dodges);
-      if (this.dodges === TRAINING_SETTINGS.dodgesToWin) { this.advanceStage(4); return; }
     }
     if (this.stage === 4 && this.slowPassed < TRAINING_SETTINGS.slowPassage.length && this.slow.remaining > 0 && sameCell(next, TRAINING_SETTINGS.slowPassage[this.slowPassed])) {
       this.slowPassed++;
@@ -399,7 +403,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   activateSlow(): void {
-    if ((this.level !== 2 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate()) return;
+    if ((this.level !== 2 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.persistRun();
   }

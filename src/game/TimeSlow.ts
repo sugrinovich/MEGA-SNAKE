@@ -7,9 +7,9 @@ export class TimeSlow {
   remaining = 0;
   cooldown = 0;
 
-  activate(): boolean {
+  activate(durationMs: number = TIME_SLOW.durationMs): boolean {
     if (this.cooldown > 0) return false;
-    this.remaining = TIME_SLOW.durationMs;
+    this.remaining = durationMs;
     this.cooldown = TIME_SLOW.cooldownMs;
     return true;
   }

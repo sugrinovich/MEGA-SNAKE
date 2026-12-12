@@ -281,18 +281,18 @@ test('Space slows scene movement, ignores repeat, freezes on pause and survives 
   scene.onKeyDown({code:'Space',repeat:true,preventDefault(){}});
   assert.equal(scene.slow.remaining,0);
   scene.onKeyDown({code:'Space',repeat:false,preventDefault(){}});
-  assert.equal(scene.slow.remaining,10000);
+  assert.equal(scene.slow.remaining,8000);
   const head=structuredClone(scene.snake[0]);
   scene.update(0,100);
   assert.equal(scene.timeSinceStep,40);
   assert.deepEqual(scene.snake[0],head);
-  assert.equal(scene.slow.remaining,9900);
+  assert.equal(scene.slow.remaining,7900);
   scene.pauseRun();scene.update(0,1000);
-  assert.equal(scene.slow.remaining,9900);
-  assert.equal(loadRun().slow.remaining,9900);
+  assert.equal(scene.slow.remaining,7900);
+  assert.equal(loadRun().slow.remaining,7900);
   const restored=game().scene;restored.resumeRun();
-  assert.equal(restored.slow.remaining,9900);
-  restored.activateSlow();assert.equal(restored.slow.remaining,9900);
+  assert.equal(restored.slow.remaining,7900);
+  restored.activateSlow();assert.equal(restored.slow.remaining,7900);
   const save=loadRun();
   saveRun({...save,slow:{remaining:10001,cooldown:30000}});assert.equal(loadRun(),null);
   saveRun({...save,slow:{remaining:4000,cooldown:0}});assert.equal(loadRun(),null);
@@ -435,7 +435,16 @@ test('training passage replaces bait and advances after three ordered safe cross
   const {scene,results}=game();scene.dismissTutorial();
   assert.equal(scene.courseTraps.length,3);assert.equal(scene.apple,null);
   for(let i=0;i<16;i++)scene.step();
-  assert.equal(scene.dodges,3);assert.equal(scene.checkpoint,4);assert.equal(results.length,0);
+  assert.equal(scene.dodges,3);assert.equal(scene.checkpoint,3);assert.equal(results.length,0);
+  scene.direction={x:0,y:1};
+  for(let i=0;i<34;i++) {
+    if(scene.snake[0].y>=12)scene.direction={x:-1,y:0};
+    scene.update(0,100);
+  }
+  assert.equal(scene.checkpoint,3);
+  scene.pauseRun();scene.update(0,1000);assert.equal(scene.finishSurvivalTime,3400);
+  const saved=loadRun();assert.equal(saved.dodges,3);assert.equal(saved.finishSurvivalTime,3400);
+  scene.resumeRun();scene.update(0,100);assert.equal(scene.checkpoint,4);
   scene.create();assert.equal(scene.stage,4);assert.equal(scene.snake.length,13);
 });
 
@@ -494,7 +503,7 @@ test('fourth lesson requires slow time and preserves the final survival delay',(
       scene.update(0,10);assert.equal(scene.status,'playing');assert.ok(++frames<300);
     }
   }
-  assert.equal(scene.slowPassed,5);assert.ok(scene.slow.remaining>2000);
+  assert.equal(scene.slowPassed,5);assert.ok(scene.slow.remaining>0);
   assert.equal(results.length,0);assert.ok(scene.slow.remaining>0);
   const elapsed=scene.finishSurvivalTime;
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.finishSurvivalTime,elapsed);
