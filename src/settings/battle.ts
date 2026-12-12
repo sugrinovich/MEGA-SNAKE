@@ -7,7 +7,7 @@ function patrol(corners: readonly (readonly [number, number])[]) {
   });
 }
 
-export type LevelId = 1 | 2;
+export type LevelId = 1 | 2 | 3;
 export const BATTLE = {
   reward: 20,
   columns: 26,

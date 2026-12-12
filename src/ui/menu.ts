@@ -1,3 +1,4 @@
+import { GAUNTLET } from '../settings/gauntlet';
 import { BATTLE, type LevelId } from '../settings/battle';
 import type { TimeSlowState } from '../game/TimeSlow';
 import { TRAINING_SETTINGS } from '../settings/training';
@@ -256,6 +257,12 @@ export function createMenu(scene: GameScene): MenuController {
     isPlaying: () => screen === 'game',
     setLevel: (level, defeated, apples) => {
       currentLevel = level;
+      if (level === 3) {
+        slowButton.hidden = false;
+        element<HTMLElement>('charge-panel').hidden = true;
+        element<HTMLElement>('training-stage-label').textContent = 'УРОВЕНЬ 3 · ЛОВУШКИ';
+        trainingGoal.textContent = `Яблоки ${apples} / ${GAUNTLET.appleGoal}`;
+      }
       if (level === 2) {
         slowButton.hidden = false;
         element<HTMLElement>('charge-panel').hidden = false;
@@ -303,7 +310,7 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = currentLevel === 2 ? 'Собери 50 яблок и победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      readyHint.textContent = currentLevel === 3 ? 'Собери 50 яблок. Жёлтая зона предупреждает, красная атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Собери 50 яблок и победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
     showResult: ({ won, reason, apples, level = 1, reward = apples }) => {
       if (won && !rewardGranted) { profile.apples += reward; profile.levelStars[level - 1] = 3; profile.stars = profile.levelStars[0]; rewardGranted = true; persist(); }
@@ -320,7 +327,7 @@ export function createMenu(scene: GameScene): MenuController {
         }
       }
       resultReason.textContent = won ? `${reason}. Начислено ${reward} яблок.` : `${reason}. Награда не начислена.`;
-      resultScore.textContent = level === 2 ? `${apples}` : `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
+      resultScore.textContent = level !== 1 ? `${apples}` : `${apples} / ${SNAKE_SETTINGS.applesToCharge}`;
       element<HTMLElement>('result-level-label').textContent = `АРЕНА 0${level} · РЕЗУЛЬТАТ`;
       screen = 'result';
       render();

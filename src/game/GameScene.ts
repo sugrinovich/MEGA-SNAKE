@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GAUNTLET } from '../settings/gauntlet';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
 import { DEFAULT_TRAPS } from '../settings/skins';
@@ -132,11 +133,11 @@ export class GameScene extends Phaser.Scene {
     this.victoryTime = 0;
     this.deathTime = 0;
     this.deathReason = '';
-    this.stage = this.level === 2 ? 1 : this.checkpoint;
+    this.stage = this.level !== 1 ? 1 : this.checkpoint;
     this.dodges = 0;
     this.slowPassed = 0;
     this.finishSurvivalTime = 0;
-    if (this.stage === 4 || this.level === 2) this.slow = new TimeSlow();
+    if (this.stage === 4 || this.level !== 1) this.slow = new TimeSlow();
     this.trapTime = 0;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
@@ -151,7 +152,7 @@ export class GameScene extends Phaser.Scene {
     this.direction = DIRECTIONS.ArrowRight;
     this.turnQueue = [];
     this.apple = null;
-    this.status = this.level === 2 || this.retryCheckpoint ? 'ready' : 'intro';
+    this.status = this.level !== 1 || this.retryCheckpoint ? 'ready' : 'intro';
     this.retryCheckpoint = false;
     this.applesCollected = checkpointScore;
     this.charge = this.stage === 2 ? checkpointScore : 0;
@@ -231,7 +232,7 @@ export class GameScene extends Phaser.Scene {
       this.deathTime += Math.min(delta, this.stepMs);
       this.drawPieces();
       if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) {
-        if (this.level === 2) this.finish('lost', this.deathReason);
+        if (this.level !== 1) this.finish('lost', this.deathReason);
         else { this.retryCheckpoint = true; this.restartRun(); }
       }
       return;
@@ -239,8 +240,9 @@ export class GameScene extends Phaser.Scene {
     if (this.status === 'celebrating') {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
-      if (this.victoryTime >= (this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
-        if (this.level === 2) this.finish('won', 'Собраны 50 яблок и побеждены четыре жука');
+      if (this.victoryTime >= (this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
+        if (this.level === 3) this.finish('won', 'Собраны 50 яблок среди ловушек');
+        else if (this.level === 2) this.finish('won', 'Собраны 50 яблок и побеждены четыре жука');
         else this.advanceStage(3);
       }
       return;
@@ -355,6 +357,16 @@ export class GameScene extends Phaser.Scene {
       this.persistRun();
       return;
     }
+    if (this.level === 3) {
+      this.callbacks.onLevelChange?.(this.level,0,this.applesCollected);
+      if (this.applesCollected >= GAUNTLET.appleGoal) {
+        this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
+      } else {
+        if (!this.apple) this.spawnApple();
+        this.persistRun();
+      }
+      return;
+    }
     if (this.stage === 1 && this.applesCollected === TRAINING_SETTINGS.firstStageApples) {
       this.advanceStage(2);
       return;
@@ -405,13 +417,13 @@ export class GameScene extends Phaser.Scene {
 
   private notifyTraining(): void {
     this.callbacks.onLevelChange?.(this.level,this.battle?.defeated ?? 0,this.applesCollected);
-    if (this.level === 2) { this.callbacks.onTutorialChange?.(null); return; }
+    if (this.level !== 1) { this.callbacks.onTutorialChange?.(null); return; }
     this.callbacks.onTrainingChange?.(this.stage, this.stage === 4 ? this.slowPassed : this.dodges);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
   }
 
   activateSlow(): void {
-    if ((this.level !== 2 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
+    if ((this.level === 1 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.persistRun();
   }
@@ -446,7 +458,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get trapCells(): readonly Cell[] {
-    return this.level === 2 ? TRAPS.battleCells : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
+    return this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
   private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
@@ -488,7 +500,7 @@ export class GameScene extends Phaser.Scene {
     throw new Error('No free training mob cell');
   }
 
-  private get columns(): number { return this.level === 2 ? BATTLE.columns : SNAKE_SETTINGS.columns; }
+  private get columns(): number { return this.level === 3 ? GAUNTLET.columns : this.level === 2 ? BATTLE.columns : SNAKE_SETTINGS.columns; }
 
   private isInsideBoard(cell: Cell): boolean {
     return cell.x >= 0 && cell.x < this.columns
@@ -809,6 +821,6 @@ export class GameScene extends Phaser.Scene {
     if (status === 'won' && this.level === 1) { this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.runAvailable = false;
     saveRun(null);
-    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, level: this.level, reward: status === 'won' ? (this.level === 2 ? BATTLE.reward : 10) : 0 });
+    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, level: this.level, reward: status === 'won' ? (this.level === 3 ? GAUNTLET.reward : this.level === 2 ? BATTLE.reward : 10) : 0 });
   }
 }

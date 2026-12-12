@@ -257,7 +257,14 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
   menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
   assert.equal(loadProfile().apples,30);
-  assert.deepEqual(loadProfile().levelStars,[3,3]);
+  assert.deepEqual(loadProfile().levelStars,[3,3,0]);
+  elements.get('result-main').click();
+  const thirdLevel=elements.get('map-viewport').children[0].children[2];
+  assert.equal(thirdLevel.disabled,false);
+  elements.get('result-restart').click();
+  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:30});
+  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:30});
+  assert.equal(loadProfile().apples,60);assert.deepEqual(loadProfile().levelStars,[3,3,3]);
 });
 
 test('time slow lasts ten seconds and recharges thirty seconds after activation', async()=>{
@@ -422,6 +429,7 @@ test('each beetle follows its own closed route and faces every movement directio
 
 
 const {trapPhase,inTrapRange}=await import(moduleUrl(resolve('src/game/trapCycle.ts')));
+function gauntletGame() { storage.clear();const run=game();run.scene.startLevel(3);run.scene.create();run.scene.startCheckpoint();return run; }
 const {TRAPS}=await import(moduleUrl(resolve('src/settings/traps.ts')));
 
 test('stationary traps have safe, warning, attack phases and no simultaneous battle attacks',()=>{
@@ -453,8 +461,8 @@ test('training passage replaces bait and advances after three ordered safe cross
 
 test('trap attack checks current head on phase transition as well as destination',()=>{
   for(const current of [false,true]) {
-    const {scene}=battleGame();scene.trapTime= current ? 4999 : 5000;
-    const x=current?11:10;
+    const {scene}=gauntletGame();scene.trapTime= current ? 4999 : 5000;
+    const x=current?5:4;
     scene.snake=[{x,y:4},{x:x-1,y:4},{x:x-2,y:4}];scene.previousSnake=structuredClone(scene.snake);
     scene.direction={x:1,y:0};scene.apple={x:1,y:1};
     if(current)scene.update(0,1);else scene.step();
@@ -464,14 +472,14 @@ test('trap attack checks current head on phase transition as well as destination
 
 test('warning zones allow crossing and diagonal cells remain safe during attack',()=>{
   for(const [time,y] of [[4500,4],[5500,5]]) {
-    const {scene}=battleGame();scene.trapTime=time;
-    scene.snake=[{x:10,y},{x:9,y},{x:8,y}];scene.previousSnake=structuredClone(scene.snake);
+    const {scene}=gauntletGame();scene.trapTime=time;
+    scene.snake=[{x:4,y},{x:3,y},{x:2,y}];scene.previousSnake=structuredClone(scene.snake);
     scene.apple={x:1,y:1};scene.step();assert.equal(scene.status,'playing');
   }
 });
 
 test('trap clock freezes on pause and intro, slows with Space and survives reload',()=>{
-  const {scene}=battleGame();scene.apple={x:1,y:1};scene.trapTime=2000;
+  const {scene}=gauntletGame();scene.apple={x:1,y:1};scene.trapTime=2000;
   scene.activateSlow();scene.update(0,100);assert.equal(scene.trapTime,2040);
   scene.pauseRun();scene.update(0,100);assert.equal(scene.trapTime,2040);
   assert.equal(loadRun().trapTime,2040);
@@ -482,9 +490,7 @@ test('trap clock freezes on pause and intro, slows with Space and survives reloa
 });
 
 test('battle apples stay apples and spawn outside all trap zones; routes avoid zones',async()=>{
-  const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
-  for(const route of BATTLE.routes) for(const cell of route) assert.ok(!TRAPS.battleCells.some(t=>inTrapRange(cell,t)));
-  const {scene}=battleGame();const cells=structuredClone(scene.trapCells);
+  const {scene}=gauntletGame();const cells=structuredClone(scene.trapCells);
   for(let i=0;i<30;i++) {
     scene.spawnApple();assert.ok(scene.apple);assert.ok(!cells.some(t=>inTrapRange(scene.apple,t)));
   }
@@ -653,4 +659,55 @@ test('saved wave state rejects prematurely active enemies and invalid emergence 
     const bad=structuredClone(snapshot);bad.battle.patrols[2].emergence=emergence;
     saveRun(bad);assert.equal(loadRun(),null);
   }
+});
+
+
+test('level two has no traps; level three has six traps, two close pairs, no beetles and saved progress',async()=>{
+  const battle=battleGame().scene;assert.equal(battle.courseTraps.length,0);assert.deepEqual(battle.trapCells,[]);
+  battle.trapTime=5000;assert.equal(battle.trapDanger({x:12,y:4}),false);
+  const {scene}=gauntletGame();assert.equal(scene.battle,null);assert.equal(scene.courseTraps.length,6);
+  assert.equal(scene.mob.sprite.setVisibleArgs[0],false);
+  const cells=scene.trapCells;
+  const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<=2;
+  assert.ok(near(cells[0],cells[1]));assert.ok(near(cells[2],cells[3]));
+  for(const index of [4,5]) assert.ok(cells.every((c,i)=>i===index || !near(c,cells[index])));
+  scene.apple={x:10,y:8};scene.step();assert.equal(scene.applesCollected,1);assert.equal(scene.charge,0);
+  scene.activateSlow();scene.update(0,100);scene.pauseRun();
+  const saved=loadRun();assert.equal(saved.level,3);assert.equal(saved.score,1);
+  const restored=game().scene;restored.resumeRun();assert.equal(restored.getLevel(),3);assert.equal(restored.applesCollected,1);
+  assert.equal(restored.slow.remaining,9900);assert.equal(restored.courseTraps.length,6);
+});
+
+test('third level wins only on fifty apples and awards thirty once after its result delay',()=>{
+  const {scene,results}=gauntletGame();
+  const route=[];for(let x=0;x<25;x++)route.push({x,y:0});for(let x=24;x>=0;x--)route.push({x,y:1});
+  route.push({x:0,y:2},{x:1,y:2});
+  scene.snake=route.reverse();scene.previousSnake=structuredClone(scene.snake);
+  scene.direction={x:1,y:0};scene.applesCollected=49;scene.apple={x:2,y:2};
+  scene.persistRun();assert.equal(loadRun().score,49);assert.equal(scene.status,'playing');
+  scene.step();assert.equal(scene.status,'celebrating');assert.equal(results.length,0);assert.equal(loadRun(),null);
+  for(let i=0;i<18;i++)scene.update(0,100);
+  assert.equal(results.length,1);assert.equal(results[0].level,3);assert.equal(results[0].reward,30);
+  scene.update(0,100);assert.equal(results.length,1);
+});
+
+test('third-level death ends the attempt and restart resets apples and trap cycle',()=>{
+  const {scene,results}=gauntletGame();scene.trapTime=5000;
+  scene.snake=[{x:4,y:4},{x:3,y:4},{x:2,y:4}];scene.direction={x:1,y:0};
+  scene.step();assert.equal(scene.status,'dying');
+  for(let i=0;i<14;i++)scene.update(0,100);
+  assert.equal(scene.status,'lost');assert.equal(results[0].reward,0);
+  scene.restartRun();scene.create();assert.equal(scene.status,'ready');assert.equal(scene.getLevel(),3);
+  assert.equal(scene.applesCollected,0);assert.equal(scene.trapTime,0);
+});
+
+test('third-level layout leaves a connected safe area outside all attack zones',()=>{
+  const {scene}=gauntletGame();const safe=[];
+  for(let y=0;y<16;y++)for(let x=0;x<26;x++)if(!scene.trapCells.some(c=>inTrapRange({x,y},c)))safe.push({x,y});
+  const allowed=new Set(safe.map(c=>`${c.x},${c.y}`));const visited=new Set(['0,0']);const queue=[{x:0,y:0}];
+  for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    const next={x:queue[i].x+dx,y:queue[i].y+dy},key=`${next.x},${next.y}`;
+    if(allowed.has(key)&&!visited.has(key)){visited.add(key);queue.push(next);}
+  }
+  assert.equal(visited.size,allowed.size);
 });
