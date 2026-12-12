@@ -118,51 +118,8 @@ test('stage 2 death silently retries stage 2 with five apples; explicit new game
   assert.equal(scene.stage,1);assert.equal(scene.snake.length,3);assert.equal(scene.charge,0);
 });
 
-test('trap replaces bait only when facing it at two cells; player has two steps to evade',()=>{
-  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
-  const {scene,results}=game();scene.dismissTutorial();
-  scene.armTrap();assert.equal(scene.trapState,null);
-  scene.step();assert.equal(scene.trapState,null);
-  scene.step();assert.equal(scene.trapState.age,0);assert.equal(scene.apple,null);
-  const snapshot=loadRun();assert.equal(snapshot.stage,3);assert.equal(snapshot.trap.age,0);
-  const restored=game();restored.scene.resumeRun();
-  assert.deepEqual(restored.scene.trapState,snapshot.trap);
-  restored.scene.pauseRun();restored.scene.update(0,5000);assert.equal(restored.scene.trapState.age,0);
-  restored.scene.resumeRun();restored.scene.step();assert.equal(restored.scene.status,'playing');
-  restored.scene.step();assert.equal(restored.scene.status,'dying');
-  for(let i=0;i<6;i++)restored.scene.update(0,280);
-  assert.equal(restored.results.length,0);assert.equal(results.length,0);
-  restored.scene.restartRun();restored.scene.create();
-  assert.equal(restored.scene.stage,3);assert.equal(restored.scene.dodges,0);
-});
 
-test('three real side evasions unlock the time slow lesson without a reward',()=>{
-  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
-  const {scene,results}=game();scene.dismissTutorial();
-  for(let kind=0;kind<3;kind++) {
-    scene.snake=Array.from({length:13},(_,i)=>({x:14-i,y:8}));
-    scene.previousSnake=structuredClone(scene.snake);scene.direction={x:1,y:0};
-    scene.apple={x:16,y:8};scene.trapState=null;scene.armTrap();
-    assert.equal(scene.trapState.kind,kind);
-    scene.direction={x:0,y:-1};
-    for(let i=0;i<6+kind;i++)scene.step();
-    assert.equal(scene.dodges,kind+1);
-    if(kind<2)assert.equal(results.length,0);
-  }
-  assert.equal(results.length,0);
-  assert.equal(scene.checkpoint,4);assert.equal(loadRun(),null);
-  scene.create();assert.equal(scene.stage,4);assert.equal(scene.status,'intro');
-  assert.equal(scene.snake.length,13);assert.equal(scene.slow.cooldown,0);
 
-});
-
-test('no trap when facing away or both side exits are blocked',()=>{
-  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
-  const {scene}=game();scene.dismissTutorial();scene.apple={x:11,y:8};
-  scene.direction={x:0,y:1};scene.armTrap();assert.equal(scene.trapState,null);
-  scene.direction={x:1,y:0};scene.snake.push({x:9,y:7},{x:9,y:9},{x:8,y:9});
-  scene.armTrap();assert.equal(scene.trapState,null);
-});
 
 test('self collision animates before defeat, pauses, ignores turns and resets on retry',()=>{
   storage.clear();
@@ -197,7 +154,7 @@ test('self collision animates before defeat, pauses, ignores turns and resets on
   assert.equal(scene.tailSprite.setAlphaArgs[0],1);
 });
 
-test('legacy saves migrate and invalid trap snapshots are rejected',()=>{
+test('legacy saves migrate and invalid trap clocks are rejected',()=>{
   storage.clear();
   const old={snake:[{x:21,y:8},{x:20,y:8},{x:19,y:8}],direction:{x:1,y:0},apple:{x:10,y:7},score:0,started:true};
   saveRun(old);const {scene}=game();assert.equal(scene.stage,1);assert.equal(loadRun().stage,1);
@@ -206,9 +163,9 @@ test('legacy saves migrate and invalid trap snapshots are rejected',()=>{
   }
   saveRun(null);storage.set('mega-snake-training-checkpoint-v1','3');
   const third=game().scene;third.dismissTutorial();third.step();third.step();
-  const trap=loadRun();assert.ok(trap.trap);
-  for(const change of [{age:99},{kind:4},{cell:{x:99,y:0}},{approach:{x:0,y:0}}]) {
-    saveRun({...trap,trap:{...trap.trap,...change}});assert.equal(loadRun(),null);
+  const snapshot=loadRun();assert.equal(snapshot.apple,null);
+  for(const trapTime of [-1,Infinity,'100']) {
+    saveRun({...snapshot,trapTime});assert.equal(loadRun(),null);
   }
 });
 
@@ -343,52 +300,6 @@ test('Space slows scene movement, ignores repeat, freezes on pause and survives 
 });
 
 
-test('fourth lesson needs three passage points during slow time; close traps kill and retry restores ability',()=>{
-  storage.clear();
-  const early=game().scene;early.dismissTutorial();early.activateSlow();
-  assert.equal(early.slow.remaining,0);
-  storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
-  const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
-  assert.equal(scene.courseTraps.length,3);assert.equal(scene.apple,null);
-  for(let i=0;i<6;i++)scene.step();assert.equal(scene.status,'dying');
-  for(let i=0;i<9;i++)scene.update(0,170);
-  scene.create();assert.equal(scene.status,'ready');assert.equal(scene.slow.cooldown,0);
-  scene.startCheckpoint();
-  for(let i=0;i<5;i++)scene.step(); // 14,8: first trap one cell ahead
-  scene.direction={x:0,y:-1};scene.step(); // 14,7: second trap one cell ahead
-  assert.equal(scene.slowPassed,0);assert.equal(results.length,0);
-  scene.restartRun();scene.create();scene.dismissTutorial();
-  for(let i=0;i<5;i++)scene.step();
-  scene.activateSlow();
-  scene.direction={x:0,y:-1};scene.step();
-  assert.equal(scene.slowPassed,1);assert.equal(loadRun().slowPassed,1);
-  const restored=game();restored.scene.resumeRun();assert.equal(restored.scene.slowPassed,1);
-  restored.scene.direction={x:1,y:0};restored.scene.step();restored.scene.step(); // 16,7: third trap one cell ahead
-  assert.equal(restored.scene.slowPassed,2);
-  restored.scene.direction={x:0,y:1};restored.scene.step(); // 16,8: safely past first trap
-  assert.equal(restored.results.length,0);assert.equal(restored.scene.slowPassed,3);
-  restored.scene.update(0,100);assert.equal(restored.scene.finishSurvivalTime,100);
-  restored.scene.pauseRun();restored.scene.update(0,1000);
-  assert.equal(restored.scene.finishSurvivalTime,100);
-  const final=game();final.scene.resumeRun();
-  assert.equal(final.scene.finishSurvivalTime,100);
-  // Keep moving safely away from the obstacle course while the real-time timer runs.
-  for(let i=0;i<33;i++) {
-    if(final.scene.snake[0].y >= 12) final.scene.onKeyDown({code:'ArrowRight',preventDefault(){}});
-    final.scene.update(0,100);
-  }
-  assert.equal(final.results.length,0);
-  final.scene.update(0,100);assert.equal(final.results.length,1);assert.equal(final.results[0].won,true);
-  assert.equal(final.results[0].apples,10);assert.equal(final.scene.checkpoint,1);
-  // A collision after checkpoint three must still fail, without awarding victory.
-  restored.scene.resumeRun();restored.scene.direction={x:-1,y:0};restored.scene.step();
-  assert.equal(restored.scene.status,'dying');
-  for(let i=0;i<25;i++)restored.scene.update(0,170);
-  assert.equal(restored.results.length,0);
-
-
-});
-
 
 test('existing inventory retains purchases and receives base beetle and trap skins',async()=>{
   storage.clear();
@@ -479,22 +390,6 @@ test('charged snake can intercept a moving beetle and cannot kill the next witho
   scene.hitBattleMob(1);assert.equal(scene.status,'dying');assert.equal(scene.battle.defeated,1);
 });
 
-test('level two traps wait for interval and safe approach; battle save validation rejects damage',()=>{
-  const {scene}=battleGame();scene.apple={x:11,y:8};
-  scene.step();assert.equal(scene.trapState,null); // cooldown has not elapsed
-  scene.battle.state.trapCooldown=0;scene.apple={x:13,y:8};scene.step();
-  assert.ok(scene.trapState);assert.equal(scene.battle.state.trapCooldown,16000);
-  const saved=loadRun();assert.equal(saved.level,2);assert.equal(saved.trap.kind,0);
-  for(const battle of [{...saved.battle,patrols:[]},{...saved.battle,trapCooldown:-1},
-    {...saved.battle,patrols:saved.battle.patrols.map(p=>({...p,index:999}))}]) {
-    saveRun({...saved,battle});assert.equal(loadRun(),null);
-  }
-  saveRun(saved);const restored=game().scene;restored.resumeRun();
-  assert.deepEqual(restored.trapState,saved.trap);
-  restored.step();assert.equal(restored.status,'playing');
-  restored.step();assert.equal(restored.status,'dying');
-});
-
 
 test('each beetle follows its own closed route and faces every movement direction',async()=>{
   const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
@@ -521,34 +416,112 @@ test('each beetle follows its own closed route and faces every movement directio
 });
 
 
-test('trap is visible on activation and stays revealed after turning one cell away',()=>{
-  const {scene}=battleGame();
-  scene.battle.state.trapCooldown=0;scene.apple={x:12,y:8};
-  scene.step(); // head 10,8: trap two cells away
-  assert.ok(scene.trapState);assert.equal(scene.apple,null);
-  scene.timeSinceStep=0;scene.drawPieces(0);
-  assert.equal(scene.trap.image.setAlphaArgs[0],1);
-  assert.ok(scene.trap.bait.setAlphaArgs[0]<=.25);
-  scene.step(); // head 11,8: one cell away
-  scene.onKeyDown({code:'ArrowDown',preventDefault(){}});scene.step();
-  assert.equal(scene.status,'playing');assert.equal(scene.apple,null);
-  assert.ok(scene.trapState.turned);
-  scene.drawPieces();
-  assert.equal(scene.trap.bait.setVisibleArgs[0],false);
-  assert.equal(scene.trap.image.setVisibleArgs[0],true);
+
+
+const {trapPhase,inTrapRange}=await import(moduleUrl(resolve('src/game/trapCycle.ts')));
+const {TRAPS}=await import(moduleUrl(resolve('src/settings/traps.ts')));
+
+test('stationary traps have safe, warning, attack phases and no simultaneous battle attacks',()=>{
+  assert.equal(trapPhase(3999,0),'safe');assert.equal(trapPhase(4000,0),'warning');
+  assert.equal(trapPhase(5000,0),'active');assert.equal(trapPhase(6500,0),'safe');
+  for(let t=0;t<30000;t+=50) assert.ok(!(trapPhase(t,0)==='active' && trapPhase(t,1)==='active'));
+  for(const cell of [{x:4,y:4},{x:5,y:4},{x:3,y:4},{x:4,y:3},{x:4,y:5}]) assert.ok(inTrapRange(cell,{x:4,y:4}));
+  assert.equal(inTrapRange({x:5,y:5},{x:4,y:4}),false);
+  assert.equal(inTrapRange({x:6,y:4},{x:4,y:4}),false);
+});
+
+test('training passage replaces bait and advances after three ordered safe crossings',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const {scene,results}=game();scene.dismissTutorial();
+  assert.equal(scene.courseTraps.length,3);assert.equal(scene.apple,null);
+  for(let i=0;i<15;i++)scene.step();
+  assert.equal(scene.dodges,3);assert.equal(scene.checkpoint,4);assert.equal(results.length,0);
+  scene.create();assert.equal(scene.stage,4);assert.equal(scene.snake.length,13);
+});
+
+test('trap attack checks current head on phase transition as well as destination',()=>{
+  for(const current of [false,true]) {
+    const {scene}=battleGame();scene.trapTime= current ? 4999 : 5000;
+    const x=current?11:10;
+    scene.snake=[{x,y:4},{x:x-1,y:4},{x:x-2,y:4}];scene.previousSnake=structuredClone(scene.snake);
+    scene.direction={x:1,y:0};scene.apple={x:1,y:1};
+    if(current)scene.update(0,1);else scene.step();
+    assert.equal(scene.status,'dying');assert.equal(scene.charge,0);
+  }
+});
+
+test('warning zones allow crossing and diagonal cells remain safe during attack',()=>{
+  for(const [time,y] of [[4500,4],[5500,5]]) {
+    const {scene}=battleGame();scene.trapTime=time;
+    scene.snake=[{x:10,y},{x:9,y},{x:8,y}];scene.previousSnake=structuredClone(scene.snake);
+    scene.apple={x:1,y:1};scene.step();assert.equal(scene.status,'playing');
+  }
+});
+
+test('trap clock freezes on pause and intro, slows with Space and survives reload',()=>{
+  const {scene}=battleGame();scene.apple={x:1,y:1};scene.trapTime=2000;
+  scene.activateSlow();scene.update(0,100);assert.equal(scene.trapTime,2040);
+  scene.pauseRun();scene.update(0,100);assert.equal(scene.trapTime,2040);
+  assert.equal(loadRun().trapTime,2040);
+  const restored=game().scene;restored.resumeRun();assert.equal(restored.trapTime,2040);
+  restored.update(0,100);assert.equal(restored.trapTime,2080);
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const intro=game().scene;intro.update(0,100);assert.equal(intro.trapTime,0);
+});
+
+test('battle apples stay apples and spawn outside all trap zones; routes avoid zones',async()=>{
+  const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
+  for(const route of BATTLE.routes) for(const cell of route) assert.ok(!TRAPS.battleCells.some(t=>inTrapRange(cell,t)));
+  const {scene}=battleGame();const cells=structuredClone(scene.trapCells);
+  for(let i=0;i<30;i++) {
+    scene.spawnApple();assert.ok(scene.apple);assert.ok(!cells.some(t=>inTrapRange(scene.apple,t)));
+  }
+  scene.apple={x:10,y:8};scene.step();assert.equal(scene.applesCollected,1);
+  assert.deepEqual(scene.trapCells,cells);
+});
+
+test('fourth lesson requires slow time and preserves the final survival delay',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
+  const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
+  // The whole course must fit a single five-second activation, using real scene frames.
+  scene.activateSlow();
+  for(let i=0;i<43;i++)scene.update(0,100);
+  assert.equal(scene.status,'playing');assert.equal(scene.slowPassed,3);
+  assert.equal(results.length,0);assert.ok(scene.slow.remaining>0);
+  const elapsed=scene.finishSurvivalTime;
+  scene.pauseRun();scene.update(0,1000);assert.equal(scene.finishSurvivalTime,elapsed);
+  const restored=game();restored.scene.resumeRun();
+  assert.equal(restored.scene.slowPassed,3);assert.equal(restored.scene.finishSurvivalTime,elapsed);
+  restored.scene.direction={x:0,y:1};
+  while(restored.scene.finishSurvivalTime < 3400) {
+    if(restored.scene.snake[0].y>=12)restored.scene.direction={x:-1,y:0};
+    restored.scene.update(0,100);
+    assert.equal(restored.scene.status,'playing');
+  }
+  assert.equal(restored.results.length,0);restored.scene.update(0,100);
+  assert.equal(restored.results[0]?.won,true);
 });
 
 
-test('traps wait sixteen seconds and reveal on cardinal pass-by but not diagonals',()=>{
-  const {scene}=battleGame();
-  scene.apple={x:10,y:7}; // after moving right, head passes directly below the apple
-  assert.equal(scene.battle.state.trapCooldown,16000);
-  for(let i=0;i<15;i++) scene.battle.update(1000,()=>true,()=>false);
-  scene.step();assert.equal(scene.trapState,null); // interval still not finished
-  scene.battle.update(1000,()=>true,()=>false);
-  scene.apple={x:11,y:7};scene.armTrap();assert.equal(scene.trapState,null); // diagonal to head 10,8
-  scene.step();assert.ok(scene.trapState);assert.equal(scene.trapState.turned,true);
-  assert.deepEqual(scene.trapState.cell,{x:11,y:7});assert.equal(scene.apple,null);
-  assert.equal(scene.battle.state.trapCooldown,16000);
-  scene.step();assert.equal(scene.status,'playing');assert.ok(scene.trapState);
+test('old hazard saves restart their checkpoint; old battle bait retains level and charge',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
+  const fourth=game().scene;fourth.dismissTutorial();fourth.persistRun();
+  const old=loadRun();delete old.trapTime;old.slowPassed=2;saveRun(old);
+  const restored=game().scene;restored.resumeRun();
+  assert.equal(restored.stage,4);assert.equal(restored.status,'intro');assert.equal(restored.slowPassed,0);
+  const {scene}=battleGame();scene.charge=3;scene.persistRun();
+  const battle=loadRun();delete battle.trapTime;battle.apple=null;battle.trap={cell:{x:12,y:4}};saveRun(battle);
+  const migrated=game().scene;migrated.resumeRun();
+  assert.equal(migrated.level,2);assert.equal(migrated.charge,3);
+  assert.ok(migrated.apple);assert.ok(!migrated.trapCells.some(t=>inTrapRange(migrated.apple,t)));
+});
+
+test('trap death resets tutorial checkpoint and cycle without repeating the lesson',()=>{
+  storage.clear();storage.set('mega-snake-training-checkpoint-v1','3');
+  const {scene,results}=game();scene.dismissTutorial();scene.trapTime=5000;
+  scene.snake=Array.from({length:13},(_,i)=>({x:13-i,y:8}));scene.direction={x:1,y:0};
+  scene.step();assert.equal(scene.status,'dying');
+  for(let i=0;i<14;i++)scene.update(0,100);
+  scene.create();assert.equal(scene.stage,3);assert.equal(scene.status,'ready');assert.equal(scene.trapTime,0);
+  assert.equal(scene.dodges,0);assert.equal(results.length,0);
 });

@@ -1,53 +1,42 @@
 import Phaser from 'phaser';
-import { TRAINING_SETTINGS } from '../settings/training';
-
-export type TrapState = {
-  cell: { x: number; y: number };
-  kind: 0 | 1 | 2;
-  age: number;
-  turned: boolean;
-  approach: { x: number; y: number };
-};
+import { TRAPS } from '../settings/traps';
+import type { Cell, TrapPhase } from './trapCycle';
 
 export class TrainingTrap {
   private readonly image: Phaser.GameObjects.Image;
-  private readonly bait: Phaser.GameObjects.Image;
   private readonly effect: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene) {
     this.image = scene.add.image(0, 0, 'trap-0').setDepth(3).setVisible(false);
-    this.bait = scene.add.image(0, 0, 'apple').setDepth(2).setVisible(false);
     this.effect = scene.add.graphics().setDepth(2);
   }
 
-  draw(state: TrapState | null, time: number, layout: { x: number; y: number; cellSize: number }, stepElapsed: number, skin?: string): void {
+  draw(cell: Cell, phase: TrapPhase, kind: number, time: number, layout: { x: number; y: number; cellSize: number }, skin?: string): void {
     this.effect.clear();
-    this.image.setVisible(state !== null);
-    this.bait.setVisible(false);
-    if (!state) return;
+    this.image.setVisible(true);
     const { cellSize: size } = layout;
-    const x = layout.x + (state.cell.x + .5) * size;
-    const y = layout.y + (state.cell.y + .5) * size;
-    const warning = state.age < TRAINING_SETTINGS.trapWarningSteps;
+    const x = layout.x + (cell.x + .5) * size;
+    const y = layout.y + (cell.y + .5) * size;
     const pulse = (1 + Math.sin(time / 95)) / 2;
-    const visualKind = skin === 'trap-spikes' ? 0 : skin === 'trap-flower' ? 1 : skin === 'trap-spores' ? 2 : state.kind;
-    this.image.setTexture(`trap-${visualKind}`).setPosition(x, y).setAlpha(warning ? .85 + pulse*.15 : 1)
-      .setRotation(0).setDisplaySize(size*1.1, size*1.1);
-    this.effect.lineStyle(size*.06, warning ? 0xffd65c : 0xf77c58, .7 + pulse*.3)
-      .strokeRect(x-size*.46,y-size*.46,size*.92,size*.92);
-    const transformation = Math.min(1, (state.age * TRAINING_SETTINGS.trapStepMs + stepElapsed) / TRAINING_SETTINGS.trapTransformMs);
-    if (transformation < 1) {
-      this.bait.setVisible(true).setPosition(x, y).setAlpha(.25*(1-transformation))
-        .setRotation(transformation * .6).setDisplaySize(size*(1+transformation*.35),size*(1-transformation*.5));
-      // Reveal danger immediately. The fading apple must never cover an armed trap.
-      this.image.setAlpha(1).setDisplaySize(size*(.9+transformation*.2),size*(.9+transformation*.2));
-      this.effect.lineStyle(size*.05,0xffefad,1-transformation)
-        .strokeCircle(x,y,size*(.2+transformation*.5));
+    const visualKind = skin === 'trap-spikes' ? 0 : skin === 'trap-flower' ? 1 : skin === 'trap-spores' ? 2 : kind;
+    const color = phase === 'safe' ? 0x73cfb1 : phase === 'warning' ? 0xffd65c : 0xff634b;
+    // Draw exactly the same cells that the collision rule checks.
+    for (let dx = -TRAPS.radius; dx <= TRAPS.radius; dx++) {
+      for (let dy = -TRAPS.radius; dy <= TRAPS.radius; dy++) {
+        if (Math.abs(dx) + Math.abs(dy) > TRAPS.radius) continue;
+        this.effect.fillStyle(color, phase === 'active' ? .35 : phase === 'warning' ? .15 + pulse * .2 : .08)
+          .fillRect(x + (dx-.5)*size, y + (dy-.5)*size, size, size);
+        this.effect.lineStyle(size*.035, color, phase === 'safe' ? .45 : .95)
+          .strokeRect(x + (dx-.5)*size, y + (dy-.5)*size, size, size);
+      }
     }
-    if (warning) {
-      this.effect.lineStyle(size*.07,0xfff2a7,1)
-        .lineBetween(x,y-size*.28,x,y+size*.05);
-      this.effect.fillStyle(0xfff2a7,1).fillCircle(x,y+size*.23,size*.045);
+    this.image.setTexture(`trap-${visualKind}`).setPosition(x,y).setRotation(0)
+      .setAlpha(phase === 'safe' ? .65 : 1).setDisplaySize(size*.95,size*.95);
+    if (phase === 'safe') return;
+    if (phase === 'warning') {
+      this.image.setRotation(Math.sin(time/70)*.08);
+      this.effect.lineStyle(size*.08,0xfff2a7,1).lineBetween(x,y-size*.3,x,y);
+      this.effect.fillStyle(0xfff2a7,1).fillCircle(x,y+size*.2,size*.05);
       return;
     }
     if (visualKind === 0) {

@@ -5,11 +5,9 @@ import { TrainingMob } from '../characters/TrainingMob';
 type Cell = {x: number; y: number};
 export type BattleState = {
   patrols: { index: number; elapsed: number; dead: boolean }[];
-  trapCooldown: number;
-  trapCount: number;
 };
 
-/** Owns level-two patrols and the periodic trap schedule. Scene owns all sprites. */
+/** Owns level-two patrols. Scene owns all sprites. */
 export class BattleLevel {
   readonly state: BattleState;
   private readonly mobs: TrainingMob[];
@@ -19,7 +17,6 @@ export class BattleLevel {
   constructor(scene: Phaser.Scene, saved?: BattleState) {
     this.state = saved ? structuredClone(saved) : {
       patrols: BATTLE.routes.map(() => ({ index: 0, elapsed: 0, dead: false })),
-      trapCooldown: BATTLE.trapIntervalMs, trapCount: 0,
     };
     this.mobs = this.state.patrols.map((patrol,i) => new TrainingMob(scene, {...BATTLE.routes[i][patrol.index]}));
     this.headings = this.state.patrols.map((patrol,i) => {
@@ -42,7 +39,6 @@ export class BattleLevel {
   }
 
   update(delta: number, blocked: (cell: Cell) => boolean, contact: (cell: Cell, index: number) => boolean): void {
-    this.state.trapCooldown = Math.max(0, this.state.trapCooldown - delta);
     for(let i=0;i<this.mobs.length;i++) {
       const patrol = this.state.patrols[i];
       if(patrol.dead) continue;
@@ -69,8 +65,4 @@ export class BattleLevel {
     });
   }
 
-  trapTriggered(): void {
-    this.state.trapCooldown = BATTLE.trapIntervalMs;
-    this.state.trapCount++;
-  }
 }

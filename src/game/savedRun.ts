@@ -5,7 +5,6 @@ import type { TimeSlowState } from './TimeSlow';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import type { TrainingStage } from './trainingProgress';
-import type { TrapState } from './TrainingTrap';
 
 type Cell = { x: number; y: number };
 export type SavedRun = {
@@ -20,7 +19,7 @@ export type SavedRun = {
   stage?: TrainingStage;
   charge?: number;
   dodges?: number;
-  trap?: TrapState | null;
+  trapTime?: number;
   intro?: boolean;
   slow?: TimeSlowState;
   slowPassed?: number;
@@ -49,6 +48,7 @@ function isSavedRun(value: unknown): value is SavedRun {
     || run.slow.remaining < 0 || run.slow.remaining > TIME_SLOW.durationMs
     || run.slow.cooldown < 0 || run.slow.cooldown > TIME_SLOW.cooldownMs
     || (run.slow.remaining > 0 && Math.abs(run.slow.cooldown - run.slow.remaining - (TIME_SLOW.cooldownMs - TIME_SLOW.durationMs)) > .01))) return false;
+  if (run.trapTime !== undefined && (!Number.isFinite(run.trapTime) || run.trapTime < 0 || run.trapTime > Number.MAX_SAFE_INTEGER)) return false;
   const cells = new Set(run.snake.map(cell => `${cell.x},${cell.y}`));
   if (cells.size !== run.snake.length) return false;
   if (run.snake.some((cell, index) => index > 0
@@ -60,21 +60,14 @@ function isSavedRun(value: unknown): value is SavedRun {
     if (run.stage !== 1 || run.dodges || run.slowPassed || run.finishSurvivalTime) return false;
     if (!Number.isInteger(run.charge) || run.charge! < 0 || run.charge! > SNAKE_SETTINGS.applesToCharge) return false;
     const battle = run.battle;
-    if (!battle || !Array.isArray(battle.patrols) || battle.patrols.length !== BATTLE.routes.length
-      || !Number.isFinite(battle.trapCooldown) || battle.trapCooldown < 0 || battle.trapCooldown > BATTLE.trapIntervalMs
-      || !Number.isSafeInteger(battle.trapCount) || battle.trapCount < 0) return false;
+    if (!battle || !Array.isArray(battle.patrols) || battle.patrols.length !== BATTLE.routes.length) return false;
     if (battle.patrols.some((p,i) => !p || !Number.isInteger(p.index) || p.index < 0 || p.index >= BATTLE.routes[i].length
       || !Number.isFinite(p.elapsed) || p.elapsed < 0 || p.elapsed >= BATTLE.patrolStepMs || typeof p.dead !== 'boolean')) return false;
     if (battle.patrols.every(p => p.dead)) return false;
     const occupied = (cell: Cell) => cells.has(`${cell.x},${cell.y}`) || battle.patrols.some((p,i) => !p.dead && BATTLE.routes[i][p.index].x === cell.x && BATTLE.routes[i][p.index].y === cell.y);
-    if (run.trap != null) {
-      const t = run.trap;
-      if (!isCell(t.cell) || occupied(t.cell) || ![0,1,2].includes(t.kind) || !Number.isInteger(t.age) || t.age < 0 || t.age > 8
-        || typeof t.turned !== 'boolean' || !t.approach || !Number.isInteger(t.approach.x) || !Number.isInteger(t.approach.y)
-        || Math.abs(t.approach.x)+Math.abs(t.approach.y)!==1 || run.apple !== null) return false;
-    }
-    if (!run.started) return run.apple === null && !run.trap;
-    return !!run.trap || (isCell(run.apple) && !occupied(run.apple));
+    if (!run.started) return run.apple === null;
+    return isCell(run.apple) && !occupied(run.apple);
+
   }
   const stage = run.stage ?? (run.score >= TRAINING_SETTINGS.firstStageApples ? 2 : 1);
   if (![1,2,3,4].includes(stage)) return false;
@@ -91,23 +84,14 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (run.stage !== undefined) {
     if (stage === 1 && run.score >= TRAINING_SETTINGS.firstStageApples) return false;
     if (run.charge !== (stage === 2 ? run.score : 0)) return false;
-    if (stage !== 3 && (run.dodges || run.trap)) return false;
-  }
-  if (run.trap !== undefined && run.trap !== null && typeof run.trap !== 'object') return false;
-  if (run.trap) {
-    const trap = run.trap;
-    if (stage !== 3 || !isCell(trap.cell) || cells.has(`${trap.cell.x},${trap.cell.y}`) || ![0,1,2].includes(trap.kind)
-      || !Number.isInteger(trap.age) || trap.age < 0 || trap.age > 8 || typeof trap.turned !== 'boolean'
-      || !trap.approach || !Number.isInteger(trap.approach.x) || !Number.isInteger(trap.approach.y)
-      || Math.abs(trap.approach.x) + Math.abs(trap.approach.y) !== 1 || run.apple !== null) return false;
+    if (stage !== 3 && run.dodges) return false;
   }
   if (run.mob !== undefined && (!isCell(run.mob) || cells.has(`${run.mob.x},${run.mob.y}`)
     || (run.apple !== null && run.apple?.x === run.mob.x && run.apple?.y === run.mob.y))) return false;
   if (run.stage !== undefined) {
-    if (!run.started) return run.apple === null && !run.trap;
-    if (stage === 2 && run.score === SNAKE_SETTINGS.applesToCharge) return run.apple === null && !run.trap;
-    if (stage === 4) return run.apple === null && !run.trap;
-    if (stage === 3 && run.trap) return true;
+    if (!run.started) return run.apple === null;
+    if (stage === 2 && run.score === SNAKE_SETTINGS.applesToCharge) return run.apple === null;
+    if (stage >= 3) return run.apple === null;
     return isCell(run.apple) && !cells.has(`${run.apple.x},${run.apple.y}`);
   }
   return run.started
@@ -119,7 +103,21 @@ function isSavedRun(value: unknown): value is SavedRun {
 
 export function loadRun(): SavedRun | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const value = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (SavedRun & {trap?: {cell?: Cell}}) | null;
+    if (value && value.trapTime === undefined) {
+      // Old hazard lessons used different objectives/positions. Restart that checkpoint only.
+      if (value.level !== 2 && (value.stage === 3 || value.stage === 4)) {
+        const x = Math.floor(SNAKE_SETTINGS.columns / 3), y = Math.floor(SNAKE_SETTINGS.rows / 2);
+        value.snake = Array.from({length: SNAKE_SETTINGS.startingLength + SNAKE_SETTINGS.applesToCharge}, (_,i) =>
+          i <= x ? {x:x-i,y} : {x:i-x-1,y:y-1});
+        Object.assign(value, {score:SNAKE_SETTINGS.applesToCharge, direction:{x:1,y:0}, apple:null, started:false, intro:true,
+          charge:0, dodges:0, slowPassed:0, finishSurvivalTime:0, slow:{remaining:0,cooldown:0}});
+      } else if (value.level === 2 && value.apple === null && isCell(value.trap?.cell)) {
+        value.apple = value.trap!.cell!;
+      }
+      value.trapTime = 0;
+      delete value.trap;
+    }
     return isSavedRun(value) ? value : null;
   } catch {
     return null;
