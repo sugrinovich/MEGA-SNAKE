@@ -35,7 +35,7 @@ export type GameSceneCallbacks = {
   onReadyChange: (ready: boolean) => void;
   onResult: (result: GameResult) => void;
   onTutorialChange?: (stage: TrainingStage | null) => void;
-  onLevelChange?: (level: LevelId, defeated: number) => void;
+  onLevelChange?: (level: LevelId, defeated: number, apples: number) => void;
   onSlowChange?: (state: TimeSlowState) => void;
   onTrainingChange?: (stage: TrainingStage, dodges: number) => void;
 };
@@ -240,7 +240,7 @@ export class GameScene extends Phaser.Scene {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
       if (this.victoryTime >= (this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
-        if (this.level === 2) this.finish('won', 'Все три жука побеждены');
+        if (this.level === 2) this.finish('won', 'Собраны 50 яблок и побеждены четыре жука');
         else this.advanceStage(3);
       }
       return;
@@ -262,7 +262,7 @@ export class GameScene extends Phaser.Scene {
           if (!sameCell(cell,this.snake[0])) return false;
           this.hitBattleMob(index);
           return true;
-        });
+        }, cell => this.snake.some(part=>sameCell(part,cell)) || (!!this.apple && sameCell(this.apple,cell)));
       if (this.status !== 'playing') { this.drawPieces(); return; }
     }
     this.animationTime += Math.min(delta, this.stepMs);
@@ -350,6 +350,8 @@ export class GameScene extends Phaser.Scene {
       if (battleHit >= 0) this.hitBattleMob(battleHit);
       if (this.status !== 'playing') return;
       if (!this.apple) this.spawnApple();
+      this.checkBattleVictory();
+      if (this.status !== 'playing') return;
       this.persistRun();
       return;
     }
@@ -381,14 +383,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   private hitBattleMob(index: number): void {
-    if (!this.battle) return;
+    if (!this.battle || !this.battle.isActive(index)) return;
     if (!this.isCharged()) { this.beginDeath('Жук опасен без заряда головы'); return; }
     this.battle.defeat(index,this.glowTime);
     this.resetCharge();
-    this.callbacks.onLevelChange?.(this.level,this.battle.defeated);
-    if (this.battle.defeated === BATTLE.routes.length) {
+    this.checkBattleVictory();
+    if (this.status === 'playing') this.persistRun();
+  }
+
+  private checkBattleVictory(): void {
+    if (!this.battle) return;
+    this.callbacks.onLevelChange?.(this.level,this.battle.defeated,this.applesCollected);
+    if (this.battle.defeated === BATTLE.routes.length && this.applesCollected >= BATTLE.appleGoal) {
       this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
-    } else this.persistRun();
+    }
   }
 
   private isCharged(): boolean {
@@ -396,7 +404,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private notifyTraining(): void {
-    this.callbacks.onLevelChange?.(this.level,this.battle?.defeated ?? 0);
+    this.callbacks.onLevelChange?.(this.level,this.battle?.defeated ?? 0,this.applesCollected);
     if (this.level === 2) { this.callbacks.onTutorialChange?.(null); return; }
     this.callbacks.onTrainingChange?.(this.stage, this.stage === 4 ? this.slowPassed : this.dodges);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
@@ -473,15 +481,17 @@ export class GameScene extends Phaser.Scene {
     if (free(TRAINING_SETTINGS.mobStart)) return { ...TRAINING_SETTINGS.mobStart };
     // Older saves have no mob. Place it away from the restored snake and apple.
     for (let y = 1; y < SNAKE_SETTINGS.rows - 1; y += 1) {
-      for (let x = 1; x < SNAKE_SETTINGS.columns - 1; x += 1) {
+      for (let x = 1; x < this.columns - 1; x += 1) {
         if (free({ x, y })) return { x, y };
       }
     }
     throw new Error('No free training mob cell');
   }
 
+  private get columns(): number { return this.level === 2 ? BATTLE.columns : SNAKE_SETTINGS.columns; }
+
   private isInsideBoard(cell: Cell): boolean {
-    return cell.x >= 0 && cell.x < SNAKE_SETTINGS.columns
+    return cell.x >= 0 && cell.x < this.columns
       && cell.y >= 0 && cell.y < SNAKE_SETTINGS.rows;
   }
 
@@ -512,14 +522,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateLayout(): void {
-    const { columns, rows, sidePadding, topPadding, bottomPadding } = SNAKE_SETTINGS;
+    const { rows, sidePadding, topPadding, bottomPadding } = SNAKE_SETTINGS;
+    const columns = this.columns;
     const { width, height } = this.scale;
     const density = width / this.scale.displaySize.width;
     const side = Math.min(sidePadding * density, Math.floor(width * 0.04));
     const top = Math.min(topPadding * density, Math.floor(height * 0.18));
     const bottom = Math.min(bottomPadding * density, Math.floor(height * 0.04));
     const cellSize = density * Math.max(1, Math.floor(Math.min(
-      (width - side * 2) / columns,
+      (width - side * 2) / SNAKE_SETTINGS.columns,
       (height - top - bottom) / rows,
     ) / density));
     const boardHeight = rows * cellSize;
@@ -547,7 +558,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawBoard(): void {
-    const { columns, rows } = SNAKE_SETTINGS;
+    const { rows } = SNAKE_SETTINGS;
+    const columns = this.columns;
     const { x: boardX, y: boardY, cellSize } = this.layout;
     const boardWidth = columns * cellSize;
     const boardHeight = rows * cellSize;

@@ -42,7 +42,7 @@ export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (leve
       button.style.top = `${LEVEL_MAP.trailHeights[slot]}%`;
       const number = document.createElement('strong'); number.textContent = String(level);
       const label = document.createElement('span'); label.className = 'level-node-label';
-      label.textContent = level === 1 ? 'Обучение' : level === 2 ? 'Тропа жуков' : 'Закрыт';
+      label.textContent = level === 1 ? 'Обучение' : level === 2 ? 'Атака жуков' : 'Закрыт';
       const stars = document.createElement('span'); stars.className = 'level-stars';
       stars.dataset.level = String(level);
       ratings.push(stars);

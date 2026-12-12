@@ -10,6 +10,10 @@ function patrol(corners: readonly (readonly [number, number])[]) {
 export type LevelId = 1 | 2;
 export const BATTLE = {
   reward: 20,
+  columns: 26,
+  appleGoal: 50,
+  waveSize: 2,
+  emergenceMs: 1600,
   patrolStepMs: 650,
   victoryDelayMs: 1800,
   routes: [
@@ -19,5 +23,7 @@ export const BATTLE = {
     patrol([[19,3],[23,3],[23,4],[21,4],[21,7],[19,7]]),
     // Three ascending steps with a return along the lower edge.
     patrol([[18,10],[20,10],[20,11],[22,11],[22,12],[24,12],[24,14],[18,14]]),
+    // A tall narrow loop with an inset on the lower-left side.
+    patrol([[4,10],[8,10],[8,12],[6,12],[6,14],[4,14]]),
   ],
 } as const;

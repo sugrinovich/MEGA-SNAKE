@@ -1,4 +1,4 @@
-import type { LevelId } from '../settings/battle';
+import { BATTLE, type LevelId } from '../settings/battle';
 import type { TimeSlowState } from '../game/TimeSlow';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { TIME_SLOW } from '../settings/abilities';
@@ -25,7 +25,7 @@ function element<T extends HTMLElement>(id: string): T {
 
 export type MenuController = {
   isPlaying: () => boolean;
-  setLevel: (level: LevelId, defeated: number) => void;
+  setLevel: (level: LevelId, defeated: number, apples: number) => void;
   setSlow: (state: TimeSlowState) => void;
   setCharge: (score: number) => void;
   setReady: (ready: boolean) => void;
@@ -254,13 +254,13 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
-    setLevel: (level, defeated) => {
+    setLevel: (level, defeated, apples) => {
       currentLevel = level;
       if (level === 2) {
         slowButton.hidden = false;
         element<HTMLElement>('charge-panel').hidden = false;
-        element<HTMLElement>('training-stage-label').textContent = 'УРОВЕНЬ 2 · ТРОПА ЖУКОВ';
-        trainingGoal.textContent = `Жуки ${defeated} / 3`;
+        element<HTMLElement>('training-stage-label').textContent = `УРОВЕНЬ 2 · ЯБЛОКИ ${apples}/${BATTLE.appleGoal}`;
+        trainingGoal.textContent = `Жуки ${defeated} / ${BATTLE.routes.length}`;
       }
     },
     setSlow: ({ remaining, cooldown }) => {
@@ -303,7 +303,7 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = currentLevel === 2 ? 'Победи 3 жуков: 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      readyHint.textContent = currentLevel === 2 ? 'Собери 50 яблок и победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
     showResult: ({ won, reason, apples, level = 1, reward = apples }) => {
       if (won && !rewardGranted) { profile.apples += reward; profile.levelStars[level - 1] = 3; profile.stars = profile.levelStars[0]; rewardGranted = true; persist(); }

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TRAINING_SETTINGS } from '../settings/training';
 
-/** A stationary training target. Movement/AI will be added separately. */
+/** Beetle sprite shared by the training target and moving battle enemies. */
 export class TrainingMob {
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly burst: Phaser.GameObjects.Graphics;
@@ -13,7 +13,7 @@ export class TrainingMob {
     this.burst = scene.add.graphics().setDepth(6);
   }
 
-  draw(time: number, layout: { x: number; y: number; cellSize: number }, renderCell = this.cell, heading = 0): void {
+  draw(time: number, layout: { x: number; y: number; cellSize: number }, renderCell = this.cell, heading = 0, emergence = 1): void {
     this.burst.clear();
     if (this.defeatedAt !== null) {
       const t = Math.min(1, Math.max(0, (time - this.defeatedAt) / TRAINING_SETTINGS.mobDeathMs));
@@ -38,11 +38,11 @@ export class TrainingMob {
     }
     const phase = time * Math.PI * 2 / TRAINING_SETTINGS.mobIdlePeriodMs;
     const breath = Math.sin(phase);
-    const size = layout.cellSize * TRAINING_SETTINGS.mobSize;
+    const size = layout.cellSize * TRAINING_SETTINGS.mobSize * (.15 + .85 * emergence);
     this.sprite.setPosition(
       layout.x + (renderCell.x + 0.5) * layout.cellSize,
-      layout.y + (renderCell.y + 0.5) * layout.cellSize,
-    ).setDisplaySize(size * (1 + breath * 0.035), size * (1 - breath * 0.035))
+      layout.y + (renderCell.y + 0.5 + (1-emergence)*.35) * layout.cellSize,
+    ).setVisible(true).setAlpha(emergence).setDisplaySize(size * (1 + breath * 0.035), size * (1 - breath * 0.035))
       .setRotation(heading + Math.sin(phase * 0.5) * 0.045);
   }
 

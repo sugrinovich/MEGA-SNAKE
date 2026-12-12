@@ -40,7 +40,7 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (!value || typeof value !== 'object') return false;
   const run = value as SavedRun;
   if (typeof run.started !== 'boolean' || !Number.isInteger(run.score)
-    || run.score < 0 || run.score > (run.level === 2 ? SNAKE_SETTINGS.columns * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
+    || run.score < 0 || run.score > (run.level === 2 ? BATTLE.columns * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
     || !Array.isArray(run.snake) || run.snake.length !== SNAKE_SETTINGS.startingLength + run.score
     || !run.snake.every(isCell)) return false;
   const slowDuration = run.level !== 2 && run.stage === 4 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs;
@@ -58,14 +58,19 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (!run.direction || run.direction.x !== head.x - neck.x || run.direction.y !== head.y - neck.y) return false;
   if (run.level !== undefined && run.level !== 1 && run.level !== 2) return false;
   if (run.level === 2) {
+    if (run.snake.some(cell=>cell.x >= BATTLE.columns) || (run.apple && run.apple.x >= BATTLE.columns)) return false;
     if (run.stage !== 1 || run.dodges || run.slowPassed || run.finishSurvivalTime) return false;
     if (!Number.isInteger(run.charge) || run.charge! < 0 || run.charge! > SNAKE_SETTINGS.applesToCharge) return false;
     const battle = run.battle;
     if (!battle || !Array.isArray(battle.patrols) || battle.patrols.length !== BATTLE.routes.length) return false;
     if (battle.patrols.some((p,i) => !p || !Number.isInteger(p.index) || p.index < 0 || p.index >= BATTLE.routes[i].length
-      || !Number.isFinite(p.elapsed) || p.elapsed < 0 || p.elapsed >= BATTLE.patrolStepMs || typeof p.dead !== 'boolean')) return false;
-    if (battle.patrols.every(p => p.dead)) return false;
-    const occupied = (cell: Cell) => cells.has(`${cell.x},${cell.y}`) || battle.patrols.some((p,i) => !p.dead && BATTLE.routes[i][p.index].x === cell.x && BATTLE.routes[i][p.index].y === cell.y);
+      || !Number.isFinite(p.elapsed) || p.elapsed < 0 || p.elapsed >= BATTLE.patrolStepMs || typeof p.dead !== 'boolean'
+      || !Number.isFinite(p.emergence) || (p.emergence !== -1 && (p.emergence < 0 || p.emergence > BATTLE.emergenceMs))
+      || (p.dead && p.emergence !== BATTLE.emergenceMs)
+      || (i < BATTLE.waveSize && p.emergence !== BATTLE.emergenceMs)
+      || (i >= BATTLE.waveSize && !battle.patrols.slice(0,BATTLE.waveSize).every(first=>first.dead) && p.emergence !== -1))) return false;
+    if (battle.patrols.every(p => p.dead) && run.score >= BATTLE.appleGoal) return false;
+    const occupied = (cell: Cell) => cells.has(`${cell.x},${cell.y}`) || battle.patrols.some((p,i) => !p.dead && p.emergence >= 0 && BATTLE.routes[i][p.index].x === cell.x && BATTLE.routes[i][p.index].y === cell.y);
     if (!run.started) return run.apple === null;
     return isCell(run.apple) && !occupied(run.apple);
 
@@ -105,6 +110,14 @@ function isSavedRun(value: unknown): value is SavedRun {
 export function loadRun(): SavedRun | null {
   try {
     const value = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (SavedRun & {trap?: {cell?: Cell}}) | null;
+    // Old level-two attempts had three enemies and a wider arena; restart this level, retaining profile progress.
+    if (value?.level === 2 && value.battle?.patrols?.length === 3) {
+      const x=Math.floor(SNAKE_SETTINGS.columns/3), y=Math.floor(SNAKE_SETTINGS.rows/2);
+      Object.assign(value, {snake:Array.from({length:SNAKE_SETTINGS.startingLength},(_,i)=>({x:x-i,y})),
+        direction:{x:1,y:0}, apple:null, score:0, charge:0, started:false, intro:false,
+        trapTime:0, slow:{remaining:0,cooldown:0},
+        battle:{patrols:BATTLE.routes.map((_,i)=>({index:0,elapsed:0,dead:false,emergence:i<BATTLE.waveSize?BATTLE.emergenceMs:-1}))}});
+    }
     if (value && value.trapTime === undefined) {
       // Old hazard lessons used different objectives/positions. Restart that checkpoint only.
       if (value.level !== 2 && (value.stage === 3 || value.stage === 4)) {

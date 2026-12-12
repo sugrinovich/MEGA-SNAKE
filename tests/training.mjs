@@ -336,7 +336,7 @@ function battleGame() {
 
 test('level two keeps all mechanics together, recharges after each kill, and rewards twenty',()=>{
   const {scene,results}=battleGame();
-  assert.equal(scene.getLevel(),2);assert.equal(scene.battle.liveCells().length,3);
+  assert.equal(scene.getLevel(),2);assert.equal(scene.battle.liveCells().length,2);
   assert.equal(scene.slow.cooldown,0);
   scene.applesCollected=9;scene.charge=9;
   scene.snake=Array.from({length:12},(_,i)=>({x:18-i,y:8}));
@@ -348,7 +348,10 @@ test('level two keeps all mechanics together, recharges after each kill, and rew
   const restored=game().scene;restored.resumeRun();
   assert.equal(restored.getLevel(),2);assert.equal(restored.battle.defeated,1);assert.equal(restored.charge,0);
   scene.charge=10;scene.hitBattleMob(1);assert.equal(scene.charge,0);assert.equal(results.length,0);
-  scene.charge=10;scene.hitBattleMob(2);assert.equal(scene.status,'celebrating');
+  scene.battle.update(1600,()=>false,()=>false);
+  scene.charge=10;scene.hitBattleMob(2);scene.charge=10;scene.hitBattleMob(3);
+  assert.equal(scene.status,'playing'); // Four kills alone are insufficient.
+  scene.applesCollected=50;scene.checkBattleVictory();assert.equal(scene.status,'celebrating');
   assert.equal(loadRun(),null);
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.victoryTime,0);scene.resumeRun();
   for(let i=0;i<11;i++)scene.update(0,170);
@@ -358,7 +361,7 @@ test('level two keeps all mechanics together, recharges after each kill, and rew
 
 test('level two patrols move along routes, stop at occupied cells and respect slow time/pause',()=>{
   const {scene}=battleGame();
-  scene.apple={x:26,y:14};
+  scene.apple={x:25,y:14};
   scene.battle.update(650,()=>false,()=>false);
   assert.deepEqual(scene.battle.liveCells()[0],{x:6,y:3});
   scene.battle.update(650,cell=>cell.x===7&&cell.y===3,()=>false);
@@ -372,7 +375,7 @@ test('level two patrols move along routes, stop at occupied cells and respect sl
 test('moving beetle hits an uncharged head; defeat ends entire level instead of checkpoint retry',()=>{
   const {scene,results}=battleGame();
   scene.snake=[{x:6,y:3},{x:6,y:2},{x:6,y:1}];scene.direction={x:0,y:1};
-  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:26,y:14};
+  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:25,y:14};
   scene.battle.state.patrols[0].elapsed=640;
   scene.update(0,20);assert.equal(scene.status,'dying');
   for(let i=0;i<9;i++)scene.update(0,170);
@@ -384,7 +387,7 @@ test('moving beetle hits an uncharged head; defeat ends entire level instead of 
 test('charged snake can intercept a moving beetle and cannot kill the next without recharge',()=>{
   const {scene}=battleGame();
   scene.snake=[{x:6,y:3},{x:6,y:2},{x:6,y:1}];scene.direction={x:0,y:1};
-  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:26,y:14};scene.charge=10;
+  scene.previousSnake=structuredClone(scene.snake);scene.apple={x:25,y:14};scene.charge=10;
   scene.battle.state.patrols[0].elapsed=640;scene.update(0,20);
   assert.equal(scene.status,'playing');assert.equal(scene.battle.defeated,1);assert.equal(scene.charge,0);
   scene.hitBattleMob(1);assert.equal(scene.status,'dying');assert.equal(scene.battle.defeated,1);
@@ -403,8 +406,8 @@ test('each beetle follows its own closed route and faces every movement directio
     const minX=Math.min(...route.map(c=>c.x)),minY=Math.min(...route.map(c=>c.y));
     return route.map(c=>`${c.x-minX},${c.y-minY}`).sort().join(';');
   });
-  assert.equal(new Set(shapes).size,3); // shapes differ, not just their positions
-  BATTLE.routes.flat().forEach(c=>assert.ok(c.x>=0&&c.x<28&&c.y>=0&&c.y<16));
+  assert.equal(new Set(shapes).size,4); // shapes differ, not just their positions
+  BATTLE.routes.flat().forEach(c=>assert.ok(c.x>=0&&c.x<BATTLE.columns&&c.y>=0&&c.y<16));
   for(let step=0;step<Math.max(...BATTLE.routes.map(route=>route.length));step++) {
     const before=scene.battle.liveCells().map(cell=>({...cell}));
     scene.battle.update(650,()=>false,()=>false);scene.battle.draw(0,scene.layout);
@@ -573,5 +576,81 @@ test('fourth-stage traps are always active; third stage starts safe and warns be
     }
     scene.dismissTutorial();scene.activateSlow();scene.trapTime=0;
     if(stage===4) assert.equal(scene.trapDanger(scene.trapCells[0]),true);
+  }
+});
+
+
+test('second wave emerges only after two kills, waits for free holes, freezes and resumes from save',async()=>{
+  const {BATTLE}=await import(moduleUrl(resolve('src/settings/battle.ts')));
+  const {scene}=battleGame();scene.apple={x:1,y:1};
+  assert.equal(scene.battle.at(BATTLE.routes[2][0]),-1);
+  scene.charge=10;scene.hitBattleMob(0);
+  scene.battle.update(100,()=>false,()=>false);
+  assert.equal(scene.battle.state.patrols[2].emergence,-1);
+  scene.charge=10;scene.hitBattleMob(1);
+  scene.battle.update(100,()=>false,()=>false,()=>true);
+  assert.equal(scene.battle.state.patrols[2].emergence,-1);
+  scene.battle.update(400,()=>false,()=>false);
+  assert.equal(scene.battle.state.patrols[2].emergence,400);
+  assert.equal(scene.battle.at(BATTLE.routes[2][0]),-1);
+  scene.battle.draw(0,scene.layout);
+  assert.ok(scene.battle.mobs[2].sprite.setAlphaArgs[0]>0 && scene.battle.mobs[2].sprite.setAlphaArgs[0]<1);
+  assert.ok(scene.battle.holes.fillEllipseArgs);
+  scene.pauseRun();scene.update(0,100);assert.equal(scene.battle.state.patrols[2].emergence,400);
+  const restored=game().scene;restored.resumeRun();assert.equal(restored.battle.state.patrols[2].emergence,400);
+  restored.battle.update(1200,()=>false,()=>false,()=>true);
+  assert.equal(restored.battle.state.patrols[2].emergence,400);
+  restored.battle.update(1200,()=>false,()=>false);
+  assert.equal(restored.battle.isActive(2),true);assert.equal(restored.battle.isActive(3),true);
+  const previous=restored.battle.liveCells().map(c=>({...c}));
+  restored.battle.update(650,()=>false,()=>false);restored.battle.draw(0,restored.layout);
+  restored.battle.liveCells().forEach((cell,i)=>{
+    assert.notDeepEqual(cell,previous[i]);
+    assert.equal(restored.battle.mobs[i+2].sprite.setRotationArgs[0],Math.atan2(cell.y-previous[i].y,cell.x-previous[i].x)-Math.PI/2);
+  });
+});
+
+test('fifty apples alone do not win, four kills can be saved, and the fiftieth apple finishes both goals',()=>{
+  const {scene}=battleGame();scene.applesCollected=50;scene.checkBattleVictory();assert.equal(scene.status,'playing');
+  scene.applesCollected=0;
+  scene.charge=10;scene.hitBattleMob(0);scene.charge=10;scene.hitBattleMob(1);
+  scene.battle.update(1600,()=>false,()=>false);
+  scene.charge=10;scene.hitBattleMob(2);scene.charge=10;scene.hitBattleMob(3);
+  assert.equal(scene.status,'playing');assert.ok(loadRun());
+  const route=[];
+  for(let x=0;x<25;x++)route.push({x,y:0});
+  for(let x=24;x>=0;x--)route.push({x,y:1});
+  route.push({x:0,y:2},{x:1,y:2});
+  scene.snake=route.reverse();scene.previousSnake=structuredClone(scene.snake);
+  scene.direction={x:1,y:0};scene.applesCollected=49;scene.apple={x:2,y:2};
+  scene.step();assert.equal(scene.applesCollected,50);assert.equal(scene.status,'celebrating');
+});
+
+test('narrow battle arena bounds agree with layout and old three-beetle attempts restart level two',()=>{
+  const {scene}=battleGame();assert.equal(scene.columns,26);
+  assert.equal(scene.isInsideBoard({x:25,y:8}),true);assert.equal(scene.isInsideBoard({x:26,y:8}),false);
+  const saved=loadRun();saved.battle.patrols=saved.battle.patrols.slice(0,3);saveRun(saved);
+  const migrated=loadRun();assert.equal(migrated.level,2);assert.equal(migrated.started,false);
+  assert.equal(migrated.battle.patrols.length,4);assert.equal(migrated.battle.patrols[2].emergence,-1);
+  const restored=game().scene;restored.resumeRun();assert.equal(restored.getLevel(),2);
+  restored.startCheckpoint();restored.snake=[{x:25,y:8},{x:24,y:8},{x:23,y:8}];restored.direction={x:1,y:0};
+  restored.step();assert.equal(restored.status,'dying');
+});
+
+
+test('battle width shrinks on both wide and narrow viewports, without changing cell scale',()=>{
+  for(const width of [900,1440,2400]) {
+    storage.clear();const training=game().scene;training.scale.width=width;training.updateLayout();
+    const battle=battleGame().scene;battle.scale.width=width;battle.updateLayout();
+    assert.equal(battle.layout.cellSize,training.layout.cellSize);
+    assert.ok(battle.columns*battle.layout.cellSize < training.columns*training.layout.cellSize);
+  }
+});
+
+test('saved wave state rejects prematurely active enemies and invalid emergence times',()=>{
+  const {scene}=battleGame();scene.persistRun();const snapshot=loadRun();
+  for(const emergence of [-2,1601,NaN,1600]) {
+    const bad=structuredClone(snapshot);bad.battle.patrols[2].emergence=emergence;
+    saveRun(bad);assert.equal(loadRun(),null);
   }
 });
