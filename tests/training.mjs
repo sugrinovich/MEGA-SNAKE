@@ -260,17 +260,17 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   assert.deepEqual(loadProfile().levelStars,[3,3]);
 });
 
-test('time slow lasts five seconds and recharges thirty seconds after activation', async()=>{
+test('time slow lasts ten seconds and recharges thirty seconds after activation', async()=>{
   const {TimeSlow}=await import(moduleUrl(resolve('src/game/TimeSlow.ts')));
   const ability=new TimeSlow();
   assert.equal(ability.activate(),true);
   assert.equal(ability.activate(),false);
-  assert.equal(ability.advance(4000),1600);
-  assert.deepEqual(ability.snapshot(),{remaining:1000,cooldown:26000});
+  assert.equal(ability.advance(9000),3600);
+  assert.deepEqual(ability.snapshot(),{remaining:1000,cooldown:21000});
   assert.equal(ability.advance(2000),1400); // one second slowed, one normal
-  assert.deepEqual(ability.snapshot(),{remaining:0,cooldown:24000});
+  assert.deepEqual(ability.snapshot(),{remaining:0,cooldown:19000});
   assert.equal(ability.activate(),false);
-  ability.advance(24000);assert.equal(ability.activate(),true);
+  ability.advance(19000);assert.equal(ability.activate(),true);
 });
 
 test('Space slows scene movement, ignores repeat, freezes on pause and survives reload',()=>{
@@ -281,20 +281,20 @@ test('Space slows scene movement, ignores repeat, freezes on pause and survives 
   scene.onKeyDown({code:'Space',repeat:true,preventDefault(){}});
   assert.equal(scene.slow.remaining,0);
   scene.onKeyDown({code:'Space',repeat:false,preventDefault(){}});
-  assert.equal(scene.slow.remaining,5000);
+  assert.equal(scene.slow.remaining,10000);
   const head=structuredClone(scene.snake[0]);
   scene.update(0,100);
   assert.equal(scene.timeSinceStep,40);
   assert.deepEqual(scene.snake[0],head);
-  assert.equal(scene.slow.remaining,4900);
+  assert.equal(scene.slow.remaining,9900);
   scene.pauseRun();scene.update(0,1000);
-  assert.equal(scene.slow.remaining,4900);
-  assert.equal(loadRun().slow.remaining,4900);
+  assert.equal(scene.slow.remaining,9900);
+  assert.equal(loadRun().slow.remaining,9900);
   const restored=game().scene;restored.resumeRun();
-  assert.equal(restored.slow.remaining,4900);
-  restored.activateSlow();assert.equal(restored.slow.remaining,4900);
+  assert.equal(restored.slow.remaining,9900);
+  restored.activateSlow();assert.equal(restored.slow.remaining,9900);
   const save=loadRun();
-  saveRun({...save,slow:{remaining:5001,cooldown:30000}});assert.equal(loadRun(),null);
+  saveRun({...save,slow:{remaining:10001,cooldown:30000}});assert.equal(loadRun(),null);
   saveRun({...save,slow:{remaining:4000,cooldown:0}});assert.equal(loadRun(),null);
   restored.restartRun(true);assert.equal(restored.slow.cooldown,0);
 });
@@ -483,15 +483,23 @@ test('battle apples stay apples and spawn outside all trap zones; routes avoid z
 test('fourth lesson requires slow time and preserves the final survival delay',()=>{
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
   const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
-  // The whole course must fit a single five-second activation, using real scene frames.
+  // Follow the annotated zigzag using real frames and keyboard turns.
   scene.activateSlow();
-  for(let i=0;i<48;i++)scene.update(0,100);
-  assert.equal(scene.status,'playing');assert.equal(scene.slowPassed,3);
+  for(const [x,y] of [[9,9],[11,9],[11,8],[13,8],[13,7],[15,7],[15,8],[17,8],[17,9],[19,9]]) {
+    const head=scene.snake[0];
+    const code=x>head.x?'ArrowRight':x<head.x?'ArrowLeft':y>head.y?'ArrowDown':'ArrowUp';
+    scene.onKeyDown({code,repeat:false,preventDefault(){}});
+    let frames=0;
+    while(scene.snake[0].x!==x || scene.snake[0].y!==y) {
+      scene.update(0,10);assert.equal(scene.status,'playing');assert.ok(++frames<300);
+    }
+  }
+  assert.equal(scene.slowPassed,5);assert.ok(scene.slow.remaining>2500);
   assert.equal(results.length,0);assert.ok(scene.slow.remaining>0);
   const elapsed=scene.finishSurvivalTime;
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.finishSurvivalTime,elapsed);
   const restored=game();restored.scene.resumeRun();
-  assert.equal(restored.scene.slowPassed,3);assert.equal(restored.scene.finishSurvivalTime,elapsed);
+  assert.equal(restored.scene.slowPassed,5);assert.equal(restored.scene.finishSurvivalTime,elapsed);
   restored.scene.direction={x:0,y:1};
   while(restored.scene.finishSurvivalTime < 3400) {
     if(restored.scene.snake[0].y>=12)restored.scene.direction={x:-1,y:0};
@@ -533,8 +541,13 @@ test('lesson checkpoints are outside every attack zone; slow traps retain their 
   for(const [points,traps] of [[TRAPS.trainingPassage,TRAPS.trainingCells],[TRAINING_SETTINGS.slowPassage,TRAINING_SETTINGS.slowTraps]]) {
     for(const point of points) assert.ok(traps.every(trap=>!inTrapRange(point,trap)));
   }
-  const [first,second,exit]=TRAINING_SETTINGS.slowPassage;
-  assert.ok(first.x>12 && first.x<15);
-  assert.ok(second.x>15 && second.x<18);
-  assert.ok(exit.x>18);
+  assert.deepEqual(TRAINING_SETTINGS.slowPassage,[{x:11,y:9},{x:13,y:8},{x:15,y:7},{x:17,y:8},{x:19,y:9}]);
+});
+
+
+test('active five-second slow saves migrate without losing the attempt',()=>{
+  const {scene}=battleGame();scene.persistRun();
+  const saved=loadRun();saveRun({...saved,slow:{remaining:4000,cooldown:29000}});
+  const migrated=loadRun();assert.equal(migrated.level,2);
+  assert.deepEqual(migrated.slow,{remaining:9000,cooldown:29000});
 });

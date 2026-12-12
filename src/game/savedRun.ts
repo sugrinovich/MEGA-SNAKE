@@ -118,6 +118,12 @@ export function loadRun(): SavedRun | null {
       value.trapTime = 0;
       delete value.trap;
     }
+    // Preserve attempts saved while the previous five-second effect was active.
+    const previousSlowDuration = 5000;
+    if (value?.slow && value.slow.remaining > 0 && value.slow.remaining <= previousSlowDuration
+      && Math.abs(value.slow.cooldown - value.slow.remaining - (TIME_SLOW.cooldownMs - previousSlowDuration)) < .01) {
+      value.slow.remaining += TIME_SLOW.durationMs - previousSlowDuration;
+    }
     return isSavedRun(value) ? value : null;
   } catch {
     return null;

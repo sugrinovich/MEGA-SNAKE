@@ -1,5 +1,6 @@
 import type { LevelId } from '../settings/battle';
 import type { TimeSlowState } from '../game/TimeSlow';
+import { TRAINING_SETTINGS } from '../settings/training';
 import { TIME_SLOW } from '../settings/abilities';
 import slowIconUrl from './assets/time-slow.png';
 import type { GameResult, GameScene } from '../game/GameScene';
@@ -62,7 +63,7 @@ export function createMenu(scene: GameScene): MenuController {
     1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела.'],
     2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
     3: ['Зоны ловушек', 'Ловушки видны заранее. Их зона — клетка ловушки и четыре соседние клетки, диагонали безопасны. Зелёная зона безопасна, жёлтая предупреждает, красная атакует. Обойди ловушки и пройди три светящиеся отметки по порядку: они находятся вне опасных зон. Опасность проверяется по голове.'],
-    4: ['Замедли время', 'Нажми пробел: на 5 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Выбирай безопасную фазу: красная зона опасна даже в замедлении. После ошибки способность снова готова.'],
+    4: ['Замедли время', 'Нажми пробел: на 10 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Выбирай безопасную фазу: красная зона опасна даже в замедлении. После ошибки способность снова готова.'],
   } as const;
   const chargeHead = element<HTMLImageElement>('charge-head');
   chargeHead.src = chargeAbilityUrl;
@@ -287,7 +288,7 @@ export function createMenu(scene: GameScene): MenuController {
       slowButton.hidden = stage !== 4;
       element<HTMLElement>('charge-panel').hidden = stage !== 2;
       element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 4`;
-      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Проход ${dodges} / 3` : dodges === 3 ? 'Продержись 3,5 с' : `Проход ${dodges} / 3`;
+      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? `Проход ${dodges} / 3` : dodges === TRAINING_SETTINGS.slowPassage.length ? 'Продержись 3,5 с' : `Проход ${dodges} / ${TRAINING_SETTINGS.slowPassage.length}`;
     },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;
