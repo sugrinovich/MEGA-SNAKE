@@ -15,7 +15,7 @@ import { loadRun, saveRun } from './savedRun';
 import { loadTrainingCheckpoint, saveTrainingCheckpoint, type TrainingStage } from './trainingProgress';
 import { TrainingTrap } from './TrainingTrap';
 import { TRAPS } from '../settings/traps';
-import { inTrapRange, trapPhase } from './trapCycle';
+import { inTrapRange, trapPhase, trapSafeRemaining } from './trapCycle';
 import spikesUrl from './trap-spikes.png';
 import flowerUrl from './trap-flower.png';
 import sporesUrl from './trap-spores.png';
@@ -195,7 +195,7 @@ export class GameScene extends Phaser.Scene {
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.battle = this.level === 2 ? new BattleLevel(this,savedBattle) : null;
     this.courseTraps = this.trapCells.map(() => new TrainingTrap(this));
-    if (this.apple && this.trapCells.some(trap => inTrapRange(this.apple!,trap))) {
+    if (this.level !== 3 && this.apple && this.trapCells.some(trap => inTrapRange(this.apple!,trap))) {
       this.apple = null;
       this.spawnApple();
     }
@@ -241,8 +241,8 @@ export class GameScene extends Phaser.Scene {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
       if (this.victoryTime >= (this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
-        if (this.level === 3) this.finish('won', 'Собраны 50 яблок среди ловушек');
-        else if (this.level === 2) this.finish('won', 'Собраны 50 яблок и побеждены четыре жука');
+        if (this.level === 3) this.finish('won', `Собраны ${GAUNTLET.appleGoal} яблок среди ловушек`);
+        else if (this.level === 2) this.finish('won', 'Побеждены четыре жука');
         else this.advanceStage(3);
       }
       return;
@@ -255,6 +255,11 @@ export class GameScene extends Phaser.Scene {
     this.trapTime += delta;
     if (this.trapDanger(this.snake[0])) {
       this.beginDeath('Голова попала в зону атаки ловушки');
+      return;
+    }
+    if (this.battle?.defeated === BATTLE.routes.length) {
+      this.checkBattleVictory();
+      this.drawPieces();
       return;
     }
     if (this.battle) {
@@ -318,7 +323,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     const ateApple = this.apple !== null && sameCell(next, this.apple);
-    const occupied = ateApple ? this.snake : this.snake.slice(0, -1);
+    const grows = ateApple && this.snake.length < SNAKE_SETTINGS.maxLength;
+    const occupied = grows ? this.snake : this.snake.slice(0, -1);
     if (occupied.some((segment) => sameCell(segment, next))) {
       this.beginDeath('Вы столкнулись с хвостом');
       return;
@@ -339,6 +345,7 @@ export class GameScene extends Phaser.Scene {
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
     if (ateApple && this.stage < 3) {
+      if (!grows) this.snake.pop();
       this.applesCollected += 1;
       this.charge = this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
       this.apple = null;
@@ -406,7 +413,7 @@ export class GameScene extends Phaser.Scene {
   private checkBattleVictory(): void {
     if (!this.battle) return;
     this.callbacks.onLevelChange?.(this.level,this.battle.defeated,this.applesCollected);
-    if (this.battle.defeated === BATTLE.routes.length && this.applesCollected >= BATTLE.appleGoal) {
+    if (this.battle.defeated === BATTLE.routes.length) {
       this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
     }
   }
@@ -513,6 +520,8 @@ export class GameScene extends Phaser.Scene {
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
     const reachable: Cell[] = [];
+    const risky: Cell[] = [];
+    const distances = new Map<string,number>([[`${this.snake[0].x},${this.snake[0].y}`,0]]);
     const visited = new Set<string>(occupied);
     const queue: Cell[] = [this.snake[0]];
 
@@ -523,14 +532,30 @@ export class GameScene extends Phaser.Scene {
         const key = `${next.x},${next.y}`;
         if (!this.isInsideBoard(next) || visited.has(key)) continue;
         visited.add(key);
+        const distance = (distances.get(`${cell.x},${cell.y}`) ?? 0) + 1;
+        distances.set(key,distance);
         if (!this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
-        queue.push(next);
+        else if (this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
+        if (this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
       }
     }
 
-    if (reachable.length > 0) {
-      this.apple = reachable[Phaser.Math.Between(0, reachable.length - 1)];
+    const candidates = this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
+    if (candidates.length > 0) {
+      this.apple = candidates[Phaser.Math.Between(0, candidates.length - 1)];
     }
+  }
+
+  private safeRiskApple(cell: Cell, distance: number, occupied: Set<string>): boolean {
+    // Edge cells only, with an immediately available exit out of every trap zone.
+    if (this.trapCells.some(trap=>sameCell(cell,trap))) return false;
+    const exit = CARDINAL_DIRECTIONS.some(dir=>{
+      const next={x:cell.x+dir.x,y:cell.y+dir.y};
+      return this.isInsideBoard(next) && !occupied.has(`${next.x},${next.y}`)
+        && !this.trapCells.some(trap=>inTrapRange(next,trap));
+    });
+    return exit && this.trapCells.every((trap,index)=>!inTrapRange(cell,trap)
+      || trapSafeRemaining(this.trapTime,index) >= (distance+1)*this.stepMs+GAUNTLET.escapeMarginMs);
   }
 
   private updateLayout(): void {

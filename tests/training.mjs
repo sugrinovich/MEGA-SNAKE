@@ -357,8 +357,7 @@ test('level two keeps all mechanics together, recharges after each kill, and rew
   scene.charge=10;scene.hitBattleMob(1);assert.equal(scene.charge,0);assert.equal(results.length,0);
   scene.battle.update(1600,()=>false,()=>false);
   scene.charge=10;scene.hitBattleMob(2);scene.charge=10;scene.hitBattleMob(3);
-  assert.equal(scene.status,'playing'); // Four kills alone are insufficient.
-  scene.applesCollected=50;scene.checkBattleVictory();assert.equal(scene.status,'celebrating');
+  assert.equal(scene.status,'celebrating'); // Four kills finish the level without extra apple collection.
   assert.equal(loadRun(),null);
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.victoryTime,0);scene.resumeRun();
   for(let i=0;i<11;i++)scene.update(0,170);
@@ -620,20 +619,12 @@ test('second wave emerges only after two kills, waits for free holes, freezes an
   });
 });
 
-test('fifty apples alone do not win, four kills can be saved, and the fiftieth apple finishes both goals',()=>{
-  const {scene}=battleGame();scene.applesCollected=50;scene.checkBattleVictory();assert.equal(scene.status,'playing');
-  scene.applesCollected=0;
+test('apple count alone never wins the combat level; the fourth kill does',()=>{
+  const {scene}=battleGame();scene.applesCollected=40;scene.checkBattleVictory();assert.equal(scene.status,'playing');
   scene.charge=10;scene.hitBattleMob(0);scene.charge=10;scene.hitBattleMob(1);
   scene.battle.update(1600,()=>false,()=>false);
-  scene.charge=10;scene.hitBattleMob(2);scene.charge=10;scene.hitBattleMob(3);
-  assert.equal(scene.status,'playing');assert.ok(loadRun());
-  const route=[];
-  for(let x=0;x<25;x++)route.push({x,y:0});
-  for(let x=24;x>=0;x--)route.push({x,y:1});
-  route.push({x:0,y:2},{x:1,y:2});
-  scene.snake=route.reverse();scene.previousSnake=structuredClone(scene.snake);
-  scene.direction={x:1,y:0};scene.applesCollected=49;scene.apple={x:2,y:2};
-  scene.step();assert.equal(scene.applesCollected,50);assert.equal(scene.status,'celebrating');
+  scene.charge=10;scene.hitBattleMob(2);assert.equal(scene.status,'playing');
+  scene.charge=10;scene.hitBattleMob(3);assert.equal(scene.status,'celebrating');assert.equal(loadRun(),null);
 });
 
 test('narrow battle arena bounds agree with layout and old three-beetle attempts restart level two',()=>{
@@ -666,7 +657,7 @@ test('saved wave state rejects prematurely active enemies and invalid emergence 
 });
 
 
-test('level two has no traps; level three has six traps, two close pairs, no beetles and saved progress',async()=>{
+test('level two has no traps; level three has six traps, three separate pairs, no beetles and saved progress',async()=>{
   const battle=battleGame().scene;assert.equal(battle.courseTraps.length,0);assert.deepEqual(battle.trapCells,[]);
   battle.trapTime=5000;assert.equal(battle.trapDanger({x:12,y:4}),false);
   const {scene}=gauntletGame();assert.equal(scene.battle,null);assert.equal(scene.courseTraps.length,6);
@@ -674,7 +665,8 @@ test('level two has no traps; level three has six traps, two close pairs, no bee
   const cells=scene.trapCells;
   const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<=2;
   assert.ok(near(cells[0],cells[1]));assert.ok(near(cells[2],cells[3]));
-  for(const index of [4,5]) assert.ok(cells.every((c,i)=>i===index || !near(c,cells[index])));
+  assert.ok(near(cells[4],cells[5]));
+  for(const a of [0,1])for(const b of [2,3,4,5])assert.ok(!near(cells[a],cells[b]));
   scene.apple={x:10,y:8};scene.step();assert.equal(scene.applesCollected,1);assert.equal(scene.charge,0);
   scene.activateSlow();scene.update(0,100);scene.pauseRun();
   const saved=loadRun();assert.equal(saved.level,3);assert.equal(saved.score,1);
@@ -682,13 +674,13 @@ test('level two has no traps; level three has six traps, two close pairs, no bee
   assert.equal(restored.slow.remaining,9900);assert.equal(restored.courseTraps.length,6);
 });
 
-test('third level wins only on fifty apples and awards thirty once after its result delay',()=>{
+test('third level wins only on twenty-five apples and awards thirty once after its result delay',()=>{
   const {scene,results}=gauntletGame();
   const route=[];for(let x=0;x<25;x++)route.push({x,y:0});for(let x=24;x>=0;x--)route.push({x,y:1});
   route.push({x:0,y:2},{x:1,y:2});
-  scene.snake=route.reverse();scene.previousSnake=structuredClone(scene.snake);
-  scene.direction={x:1,y:0};scene.applesCollected=49;scene.apple={x:2,y:2};
-  scene.persistRun();assert.equal(loadRun().score,49);assert.equal(scene.status,'playing');
+  scene.snake=route.reverse().slice(0,18);scene.previousSnake=structuredClone(scene.snake);
+  scene.direction={x:1,y:0};scene.applesCollected=24;scene.apple={x:2,y:2};
+  scene.persistRun();assert.equal(loadRun().score,24);assert.equal(scene.status,'playing');
   scene.step();assert.equal(scene.status,'celebrating');assert.equal(results.length,0);assert.equal(loadRun(),null);
   for(let i=0;i<18;i++)scene.update(0,100);
   assert.equal(results.length,1);assert.equal(results[0].level,3);assert.equal(results[0].reward,30);
@@ -714,4 +706,49 @@ test('third-level layout leaves a connected safe area outside all attack zones',
     if(allowed.has(key)&&!visited.has(key)){visited.add(key);queue.push(next);}
   }
   assert.equal(visited.size,allowed.size);
+});
+
+
+test('a full forty-apple battle run caps growth at eighteen and preserves score/charge through reload',()=>{
+  const {scene}=battleGame();const loop=[];
+  for(let x=0;x<26;x++)loop.push({x,y:0});for(let y=1;y<16;y++)loop.push({x:25,y});
+  for(let x=24;x>=0;x--)loop.push({x,y:15});for(let y=14;y>0;y--)loop.push({x:0,y});
+  let index=10;scene.snake=[loop[10],loop[9],loop[8]].map(c=>({...c}));scene.previousSnake=structuredClone(scene.snake);
+  for(let n=1;n<=40;n++) {
+    const head=loop[index];index=(index+1)%loop.length;const next=loop[index];
+    scene.direction={x:next.x-head.x,y:next.y-head.y};scene.apple={...next};scene.step();
+    assert.equal(scene.status,'playing');assert.equal(scene.applesCollected,n);assert.equal(scene.snake.length,Math.min(18,n+3));
+  }
+  assert.equal(scene.charge,10);scene.pauseRun();assert.equal(loadRun().score,40);
+  const restored=game().scene;restored.resumeRun();assert.equal(restored.snake.length,18);assert.equal(restored.applesCollected,40);
+});
+
+test('risky apples require a safe edge, time to reach and escape, and an unoccupied exit',()=>{
+  const {scene}=gauntletGame();scene.trapTime=0;
+  const edge={x:6,y:3};assert.equal(scene.safeRiskApple(edge,2,new Set()),true);
+  assert.equal(scene.safeRiskApple({x:6,y:4},2,new Set()),false);
+  assert.equal(scene.safeRiskApple(edge,30,new Set()),false);
+  assert.equal(scene.safeRiskApple(edge,2,new Set(['6,2','5,3','7,3'])),false);
+  scene.trapTime=4000;assert.equal(scene.safeRiskApple(edge,1,new Set()),false);
+  scene.trapTime=5000;assert.equal(scene.safeRiskApple(edge,1,new Set()),false);
+  scene.trapTime=0;scene.applesCollected=3;
+  scene.snake=[{x:4,y:3},{x:3,y:3},{x:2,y:3},{x:1,y:3},{x:0,y:3},{x:0,y:2}];scene.direction={x:1,y:0};
+  scene.spawnApple();assert.ok(scene.trapCells.some(t=>inTrapRange(scene.apple,t)));
+  const apple={...scene.apple};scene.persistRun();const restored=game().scene;
+  assert.deepEqual(restored.apple,apple); // Reload must not remove a deliberately placed risk apple.
+});
+
+test('legacy long snakes retain head and score while their excess tail is trimmed',()=>{
+  const {scene}=battleGame();scene.persistRun();const saved=loadRun();
+  saved.score=17;saved.snake=Array.from({length:20},(_,i)=>({x:23-i,y:8}));saved.direction={x:1,y:0};saved.apple={x:24,y:8};
+  saveRun(saved);const migrated=loadRun();assert.equal(migrated.snake.length,18);assert.equal(migrated.score,17);assert.deepEqual(migrated.snake[0],{x:23,y:8});
+});
+
+
+test('a legacy battle with four defeated beetles now proceeds straight to victory',()=>{
+  const {scene}=battleGame();scene.persistRun();const saved=loadRun();
+  saved.battle.patrols.forEach(p=>{p.dead=true;p.emergence=1600;});saveRun(saved);
+  const restored=game();assert.equal(restored.scene.canContinue(),true);restored.scene.resumeRun();restored.scene.update(0,10);assert.equal(restored.scene.status,'celebrating');
+  for(let i=0;i<18;i++)restored.scene.update(0,100);
+  assert.equal(restored.results[0].won,true);assert.equal(restored.results[0].reward,20);
 });

@@ -12,5 +12,6 @@ export const SNAKE_SETTINGS = {
   deathAnimationMs: 1200,
   deathResultDelayMs: 1400,
   startingLength: 3,
+  maxLength: 18,
   applesToCharge: 10,
 } as const;

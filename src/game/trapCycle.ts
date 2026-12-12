@@ -12,3 +12,9 @@ export function trapPhase(time: number, index: number): TrapPhase {
 export function inTrapRange(cell: Cell, centre: Cell): boolean {
   return Math.abs(cell.x-centre.x) + Math.abs(cell.y-centre.y) <= TRAPS.radius;
 }
+
+/** Time before the warning starts; zero if the trap is already warning/attacking. */
+export function trapSafeRemaining(time: number, index: number): number {
+  const local = time - index * trapCycleMs / 2;
+  return local < 0 ? TRAPS.safeMs - local : Math.max(0,TRAPS.safeMs - local % trapCycleMs);
+}

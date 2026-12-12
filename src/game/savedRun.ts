@@ -42,7 +42,7 @@ function isSavedRun(value: unknown): value is SavedRun {
   const run = value as SavedRun;
   if (typeof run.started !== 'boolean' || !Number.isInteger(run.score)
     || run.score < 0 || run.score > (run.level === 2 || run.level === 3 ? (run.level === 3 ? GAUNTLET.columns : BATTLE.columns) * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
-    || !Array.isArray(run.snake) || run.snake.length !== SNAKE_SETTINGS.startingLength + run.score
+    || !Array.isArray(run.snake) || run.snake.length !== Math.min(SNAKE_SETTINGS.maxLength,SNAKE_SETTINGS.startingLength + run.score)
     || !run.snake.every(isCell)) return false;
   const slowDuration = run.level !== 2 && run.stage === 4 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs;
   if (run.slow !== undefined && (!run.slow || typeof run.slow !== 'object'
@@ -75,7 +75,6 @@ function isSavedRun(value: unknown): value is SavedRun {
       || (p.dead && p.emergence !== BATTLE.emergenceMs)
       || (i < BATTLE.waveSize && p.emergence !== BATTLE.emergenceMs)
       || (i >= BATTLE.waveSize && !battle.patrols.slice(0,BATTLE.waveSize).every(first=>first.dead) && p.emergence !== -1))) return false;
-    if (battle.patrols.every(p => p.dead) && run.score >= BATTLE.appleGoal) return false;
     const occupied = (cell: Cell) => cells.has(`${cell.x},${cell.y}`) || battle.patrols.some((p,i) => !p.dead && p.emergence >= 0 && BATTLE.routes[i][p.index].x === cell.x && BATTLE.routes[i][p.index].y === cell.y);
     if (!run.started) return run.apple === null;
     return isCell(run.apple) && !occupied(run.apple);
@@ -146,6 +145,11 @@ export function loadRun(): SavedRun | null {
         value.slow.remaining = Math.max(0,value.slow.remaining + duration - oldDuration);
       }
     }
+    // Trim old unlimited growth without changing head position or score.
+    if (value && Array.isArray(value.snake) && value.snake.length === SNAKE_SETTINGS.startingLength + value.score
+      && value.snake.length > SNAKE_SETTINGS.maxLength) value.snake = value.snake.slice(0,SNAKE_SETTINGS.maxLength);
+    // Older third-level attempts above the new target need one final apple.
+    if (value?.level === 3 && value.score >= GAUNTLET.appleGoal && value.score < 50) value.score = GAUNTLET.appleGoal-1;
     return isSavedRun(value) ? value : null;
   } catch {
     return null;
