@@ -437,8 +437,12 @@ export class GameScene extends Phaser.Scene {
     return this.level === 2 ? TRAPS.battleCells : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
+  private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
+    return this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,index);
+  }
+
   private trapDanger(cell: Cell): boolean {
-    return this.trapCells.some((centre,index) => trapPhase(this.trapTime,index) === 'active' && inTrapRange(cell,centre));
+    return this.trapCells.some((centre,index) => this.trapPhaseAt(index) === 'active' && inTrapRange(cell,centre));
   }
 
   private resetCharge(): void {
@@ -576,7 +580,7 @@ export class GameScene extends Phaser.Scene {
     if (this.level === 1 && this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);
     this.courseTraps.forEach((trap, index) => {
-      trap.draw(this.trapCells[index], trapPhase(this.trapTime,index), index % 3, this.glowTime, this.layout, this.trapSkins[index % 3]);
+      trap.draw(this.trapCells[index], this.trapPhaseAt(index), index % 3, this.glowTime, this.layout, this.trapSkins[index % 3]);
     });
     if (this.stage >= 3) {
       const passage = this.stage === 3 ? TRAPS.trainingPassage : TRAINING_SETTINGS.slowPassage;

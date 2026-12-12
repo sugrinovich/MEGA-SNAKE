@@ -485,7 +485,7 @@ test('fourth lesson requires slow time and preserves the final survival delay',(
   const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
   // Follow the annotated zigzag using real frames and keyboard turns.
   scene.activateSlow();
-  for(const [x,y] of [[9,9],[11,9],[11,8],[13,8],[13,7],[15,7],[15,8],[17,8],[17,9],[19,9]]) {
+  for(const [x,y] of [[9,9],[11,9],[13,9],[13,8],[14,8],[14,7],[15,7],[16,7],[16,8],[17,8],[17,9],[19,9]]) {
     const head=scene.snake[0];
     const code=x>head.x?'ArrowRight':x<head.x?'ArrowLeft':y>head.y?'ArrowDown':'ArrowUp';
     scene.onKeyDown({code,repeat:false,preventDefault(){}});
@@ -494,7 +494,7 @@ test('fourth lesson requires slow time and preserves the final survival delay',(
       scene.update(0,10);assert.equal(scene.status,'playing');assert.ok(++frames<300);
     }
   }
-  assert.equal(scene.slowPassed,5);assert.ok(scene.slow.remaining>2500);
+  assert.equal(scene.slowPassed,5);assert.ok(scene.slow.remaining>2000);
   assert.equal(results.length,0);assert.ok(scene.slow.remaining>0);
   const elapsed=scene.finishSurvivalTime;
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.finishSurvivalTime,elapsed);
@@ -550,4 +550,19 @@ test('active five-second slow saves migrate without losing the attempt',()=>{
   const saved=loadRun();saveRun({...saved,slow:{remaining:4000,cooldown:29000}});
   const migrated=loadRun();assert.equal(migrated.level,2);
   assert.deepEqual(migrated.slow,{remaining:9000,cooldown:29000});
+});
+
+
+test('fourth-stage traps are always active; third stage starts safe and warns before attacking',()=>{
+  for(const stage of [3,4]) {
+    storage.clear();storage.set('mega-snake-training-checkpoint-v1',String(stage));
+    const {scene}=game();
+    for(const [time,phase] of [[0,'safe'],[4000,'warning'],[5000,'active'],[6500,'safe']]) {
+      scene.trapTime=time;
+      assert.equal(scene.trapPhaseAt(0),stage===4?'active':phase);
+      assert.equal(scene.trapDanger(scene.trapCells[0]),stage===4 || phase==='active');
+    }
+    scene.dismissTutorial();scene.activateSlow();scene.trapTime=0;
+    if(stage===4) assert.equal(scene.trapDanger(scene.trapCells[0]),true);
+  }
 });
