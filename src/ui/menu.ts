@@ -18,6 +18,7 @@ import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
 import { trackEvent, trackScreen } from './metrika';
+import { getVolume, setVolume, playSound } from './sound';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'classic' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -82,6 +83,15 @@ export function createMenu(scene: GameScene): MenuController {
   showClassicCounts();
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
+  const volumeInput = element<HTMLInputElement>('sound-volume');
+  const volumeValue = element<HTMLElement>('sound-volume-value');
+  volumeInput.value = String(Math.round(getVolume() * 100));
+  volumeValue.textContent = `${volumeInput.value}%`;
+  volumeInput.addEventListener('input', () => {
+    setVolume(Number(volumeInput.value) / 100);
+    volumeValue.textContent = `${volumeInput.value}%`;
+  });
+  volumeInput.addEventListener('change', () => playSound('apple'));
   const readyHint = element<HTMLDivElement>('ready-hint');
   const slowButton = element<HTMLButtonElement>('slow-ability');
   element<HTMLImageElement>('slow-icon').src = slowIconUrl;

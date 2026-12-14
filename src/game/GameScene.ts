@@ -27,6 +27,7 @@ import { TRAINING_SETTINGS } from '../settings/training';
 import { TrainingMob } from '../characters/TrainingMob';
 import mobUrl from '../characters/jungle-beetle.png';
 import { trackEvent } from '../ui/metrika';
+import { playSound } from '../ui/sound';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
@@ -384,6 +385,7 @@ export class GameScene extends Phaser.Scene {
     if (ateApple && this.stage < 3) {
       if (!grows) this.snake.pop();
       this.applesCollected += 1;
+      playSound('apple');
       this.charge = this.mode === 'classic' ? this.classicOptions.charge ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : 0
         : this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
       if (this.mode === 'classic') this.classicApples = this.classicApples.filter(cell => !sameCell(cell, next));
@@ -478,6 +480,7 @@ export class GameScene extends Phaser.Scene {
   activateSlow(): void {
     if ((this.mode === 'classic' && !this.classicOptions.slow) || (this.mode === 'campaign' && this.level === 1 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.mode === 'campaign' && this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
+    playSound('ability');
     trackEvent('ability_used', { run_id: this.runId, mode: this.mode, level: this.level, phase: this.stage, ability: 'time_slow' });
     this.persistRun();
   }
@@ -524,6 +527,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private advanceStage(stage: TrainingStage): void {
+    playSound('stage');
     trackEvent(`phase_${stage}_reached`, { run_id: this.runId, mode: this.mode, level: this.level,
       phase: stage, score: this.applesCollected, duration_sec: Math.floor(this.activeMs / 1000) });
     this.checkpoint = stage;
@@ -566,6 +570,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private beginDeath(reason: string): void {
+    playSound('hit');
     this.resetCharge();
     this.status = 'dying';
     this.deathReason = reason;
@@ -999,6 +1004,7 @@ export class GameScene extends Phaser.Scene {
 
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
+    if (status === 'won') playSound('win');
     this.trackEnd(status === 'won' ? 'victory' : 'defeat');
     if (this.mode === 'classic') { this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, mode: 'classic', reward: 0 }); return; }
     if (status === 'won' && this.level === 1) { this.checkpoint = 1; saveTrainingCheckpoint(1); }

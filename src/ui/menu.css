@@ -243,6 +243,15 @@ button { font: inherit; }
 .setting-row strong, .setting-note strong { color: #5d2e0f; font-size: 17px; }
 .setting-row small, .setting-note p { color: #82542f; font-size: 14px; line-height: 1.5; }
 .setting-row input { width: 24px; height: 24px; flex-shrink: 0; accent-color: #d7841c; }
+.sound-setting { display: grid; gap: 8px; padding: 12px 0; color: #5d2e0f; font-weight: 800; }
+.sound-setting span { display: flex; justify-content: space-between; gap: 16px; }
+.sound-setting small { color: #82542f; font-size: 14px; font-weight: 400; }
+.sound-setting input[type='range'] { width: 100%; height: 28px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.sound-setting input[type='range']::-webkit-slider-runnable-track { height: 12px; border: 2px solid #8b4817; border-radius: 999px; background: linear-gradient(#c87928, #8c4618); }
+.sound-setting input[type='range']::-moz-range-track { height: 8px; border: 2px solid #8b4817; border-radius: 999px; background: linear-gradient(#c87928, #8c4618); }
+.sound-setting input[type='range']::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; appearance: none; border: 3px solid #89500e; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a5, #f2b42f 65%, #b66b13); }
+.sound-setting input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #89500e; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a5, #f2b42f 65%, #b66b13); }
+.sound-setting input:focus-visible { outline: 3px solid #2f873a; outline-offset: 3px; }
 .setting-note { margin: 24px 0; }
 .exit-menu p, .result-menu p { color: #82542f; font-size: 15px; line-height: 1.5; }
 .result-score { display: grid; gap: 6px; margin: 22px 0; color: #643710; }
