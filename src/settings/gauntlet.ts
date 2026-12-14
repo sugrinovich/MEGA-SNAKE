@@ -1,7 +1,6 @@
 export const GAUNTLET = {
   columns: 26,
   appleGoal: 25,
-  reward: 30,
   victoryDelayMs: 1800,
   riskyAppleEvery: 4,
   escapeMarginMs: 600,

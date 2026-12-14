@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAUNTLET } from '../settings/gauntlet';
+import { LEVEL_MAP } from '../settings/levels';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
 import { DEFAULT_TRAPS } from '../settings/skins';
@@ -892,6 +893,6 @@ export class GameScene extends Phaser.Scene {
     if (status === 'won' && this.level === 1) { this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.runAvailable = false;
     saveRun(null);
-    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, level: this.level, reward: status === 'won' ? (this.level === 3 ? GAUNTLET.reward : this.level === 2 ? BATTLE.reward : 10) : 0 });
+    this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, level: this.level, reward: status === 'won' ? LEVEL_MAP.completionReward : 0 });
   }
 }

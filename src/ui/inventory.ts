@@ -88,6 +88,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   }
 
   function render(): void {
+    element<HTMLElement>('inventory-apples').textContent = String(profile.apples);
     overview.hidden = category !== null;
     catalogue.hidden = category === null;
     back.hidden = category === null;

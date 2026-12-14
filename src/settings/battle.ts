@@ -9,7 +9,6 @@ function patrol(corners: readonly (readonly [number, number])[]) {
 
 export type LevelId = 1 | 2 | 3;
 export const BATTLE = {
-  reward: 20,
   columns: 26,
   waveSize: 2,
   emergenceMs: 1600,

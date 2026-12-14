@@ -226,6 +226,15 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  assert.equal(elements.get('inventory-apples').textContent,'0');
+  elements.get('new-game').click();
+  elements.get('play-game').click();
+  elements.get('map-viewport').children[0].children[0].click();
+  elements.get('pause-button').click();
+  assert.equal(elements.get('pause-menu').hidden,false);
+  elements.get('pause-exit').click();
+  assert.equal(elements.get('lobby-menu').hidden,false);
+  assert.equal(elements.get('main-menu').hidden,true);
   const secondLevel=elements.get('map-viewport').children[0].children[1];
   assert.equal(secondLevel.disabled,true);
   for (const [kind, title] of [['snake','Облики змейки'],['apple','Облики яблока'],['beetle','Облики жука'],['trap','Облики ловушек']]) {
@@ -240,6 +249,7 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
     assert.equal(document.activeElement,elements.get(`open-${kind}-skins`));
   }
   elements.get('result-restart').click();
+  scene.create();
   menu.setTutorial(1);
   assert.equal(elements.get('tutorial-overlay').hidden,false);
   const capture=keyHandlers.find(handler=>handler.capture).fn;
@@ -274,7 +284,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   assert.equal(stars.hidden,false);
   assert.deepEqual(stars.children.map(s=>s.style.animationDelay),['250ms','700ms','1150ms']);
   menu.showResult(won);
-  assert.equal(loadProfile().apples,10);
+  assert.equal(loadProfile().apples,15);
+  assert.equal(elements.get('inventory-apples').textContent,'15');
   assert.equal(loadProfile().stars,3);
   elements.get('result-main').click();
   assert.equal(elements.get('map-menu').hidden,false);
@@ -284,19 +295,20 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   menu.showResult({won:false,reason:'Стена',apples:2});
   assert.equal(stars.hidden,true);
   assert.equal(stars.children.length,0);
-  assert.equal(loadProfile().apples,10);
+  assert.equal(loadProfile().apples,15);
   elements.get('result-restart').click();
-  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
-  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:20});
+  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:15});
+  menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:15});
   assert.equal(loadProfile().apples,30);
   assert.deepEqual(loadProfile().levelStars,[3,3,0]);
   elements.get('result-main').click();
   const thirdLevel=elements.get('map-viewport').children[0].children[2];
   assert.equal(thirdLevel.disabled,false);
   elements.get('result-restart').click();
-  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:30});
-  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:30});
-  assert.equal(loadProfile().apples,60);assert.deepEqual(loadProfile().levelStars,[3,3,3]);
+  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:15});
+  menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:15});
+  assert.equal(loadProfile().apples,45);assert.deepEqual(loadProfile().levelStars,[3,3,3]);
+  assert.equal(elements.get('inventory-apples').textContent,'45');
 });
 
 test('time slow lasts ten seconds and recharges thirty seconds after activation', async()=>{
@@ -373,7 +385,7 @@ function battleGame() {
   return run;
 }
 
-test('level two keeps all mechanics together, recharges after each kill, and rewards twenty',()=>{
+test('level two keeps all mechanics together, recharges after each kill, and rewards fifteen',()=>{
   const {scene,results}=battleGame();
   assert.equal(scene.getLevel(),2);assert.equal(scene.battle.liveCells().length,2);
   assert.equal(scene.slow.cooldown,0);
@@ -393,7 +405,7 @@ test('level two keeps all mechanics together, recharges after each kill, and rew
   assert.equal(loadRun(),null);
   scene.pauseRun();scene.update(0,1000);assert.equal(scene.victoryTime,0);scene.resumeRun();
   for(let i=0;i<11;i++)scene.update(0,170);
-  assert.equal(results.length,1);assert.equal(results[0].level,2);assert.equal(results[0].reward,20);
+  assert.equal(results.length,1);assert.equal(results[0].level,2);assert.equal(results[0].reward,15);
   scene.update(0,170);assert.equal(results.length,1);
 });
 
@@ -705,7 +717,7 @@ test('level two has no traps; level three has twelve traps and saved progress',a
   assert.equal(restored.slow.remaining,9900);assert.equal(restored.courseTraps.length,12);
 });
 
-test('third level wins only on twenty-five apples and awards thirty once after its result delay',()=>{
+test('third level wins only on twenty-five apples and awards fifteen once after its result delay',()=>{
   const {scene,results}=gauntletGame();
   const route=[];for(let x=0;x<25;x++)route.push({x,y:0});for(let x=24;x>=0;x--)route.push({x,y:1});
   route.push({x:0,y:2},{x:1,y:2});
@@ -714,7 +726,7 @@ test('third level wins only on twenty-five apples and awards thirty once after i
   scene.persistRun();assert.equal(loadRun().score,24);assert.equal(scene.status,'playing');
   scene.step();assert.equal(scene.status,'celebrating');assert.equal(results.length,0);assert.equal(loadRun(),null);
   for(let i=0;i<18;i++)scene.update(0,100);
-  assert.equal(results.length,1);assert.equal(results[0].level,3);assert.equal(results[0].reward,30);
+  assert.equal(results.length,1);assert.equal(results[0].level,3);assert.equal(results[0].reward,15);
   scene.update(0,100);assert.equal(results.length,1);
 });
 
@@ -781,7 +793,7 @@ test('a legacy battle with four defeated beetles now proceeds straight to victor
   saved.battle.patrols.forEach(p=>{p.dead=true;p.emergence=1600;});saveRun(saved);
   const restored=game();assert.equal(restored.scene.canContinue(),true);restored.scene.resumeRun();restored.scene.update(0,10);assert.equal(restored.scene.status,'celebrating');
   for(let i=0;i<18;i++)restored.scene.update(0,100);
-  assert.equal(restored.results[0].won,true);assert.equal(restored.results[0].reward,20);
+  assert.equal(restored.results[0].won,true);assert.equal(restored.results[0].reward,15);
 });
 
 

@@ -11,6 +11,7 @@ import { createInventory } from './inventory';
 import { createLevelMap } from './levelMap';
 import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
+import { LEVEL_MAP } from '../settings/levels';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
@@ -227,7 +228,7 @@ export function createMenu(scene: GameScene): MenuController {
   }
   element<HTMLButtonElement>('pause-resume').addEventListener('click', resume);
   element<HTMLButtonElement>('pause-exit').addEventListener('click', () => {
-    screen = 'main';
+    screen = 'lobby';
     render();
   });
   pauseButton.addEventListener('click', pause);
@@ -328,7 +329,7 @@ export function createMenu(scene: GameScene): MenuController {
       readyHint.hidden = !ready;
       readyHint.textContent = scene.getMode() === 'classic' ? 'Собирай яблоки и расти. Избегай стен и собственного хвоста. Нажми любую клавишу для старта.' : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
-    showResult: ({ won, reason, apples, level = 1, reward = apples, mode = 'campaign' }) => {
+    showResult: ({ won, reason, apples, level = 1, reward = LEVEL_MAP.completionReward, mode = 'campaign' }) => {
       if (mode === 'classic') {
         resultTitle.textContent = won ? 'Поле заполнено!' : 'Попытка окончена';
         resultStars.hidden = true;
