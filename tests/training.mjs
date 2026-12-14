@@ -150,6 +150,28 @@ test('classic options persist and invalid stored values fall back to defaults',a
   assert.deepEqual(loadClassicOptions(),{beetles:0,traps:0,charge:true,slow:false});
 });
 
+test('classic trap stays off while the tail occupies its zone',async()=>{
+  const {classicTrapPhases}=await import(moduleUrl(resolve('src/game/classicTrapPhases.ts')));
+  const trap={x:5,y:5},apple={x:9,y:9};
+  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:4,y:5}],apple)[0],'safe');
+  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:2,y:3}],apple)[0],'active');
+});
+
+test('classic trap cannot close the only apple passage for a long snake',async()=>{
+  const {classicTrapPhases}=await import(moduleUrl(resolve('src/game/classicTrapPhases.ts')));
+  const snake=[{x:3,y:5},
+    ...[0,1,2,3,7,8,9,10,11,12,13,14,15].map(y=>({x:5,y})),
+    ...[1,2,3,4].map(y=>({x:1,y}))];
+  assert.equal(snake.length,18);
+  const trap={x:5,y:5};
+  assert.equal(classicTrapPhases(5000,[trap],snake,{x:7,y:5})[0],'safe');
+  assert.equal(classicTrapPhases(5000,[trap],snake,{x:2,y:5})[0],'active');
+  storage.clear();
+  const {scene}=game();scene.startClassic({beetles:0,traps:1,charge:false,slow:false});scene.create();
+  scene.classicLayout.traps=[trap];scene.snake=snake;scene.apple={x:7,y:5};scene.trapTime=5000;scene.classicPhaseDirty=true;
+  assert.equal(scene.trapPhaseAt(0),'safe');
+});
+
 test('campaign attempt can resume after playing classic mode',()=>{
   storage.clear();
   const {scene}=game();

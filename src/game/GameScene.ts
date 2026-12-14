@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAUNTLET } from '../settings/gauntlet';
 import { CLASSIC, type ClassicOptions } from '../settings/classic';
 import { generateClassicLayout, type ClassicLayout } from './classicLayout';
+import { classicTrapPhases } from './classicTrapPhases';
 import { LEVEL_MAP } from '../settings/levels';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
@@ -71,6 +72,9 @@ export class GameScene extends Phaser.Scene {
   private mode: 'campaign' | 'classic' = 'campaign';
   private classicOptions: ClassicOptions = { ...CLASSIC.defaults };
   private classicLayout: ClassicLayout = { traps: [], routes: [] };
+  private classicPhases: ReturnType<typeof classicTrapPhases> = [];
+  private classicPhaseTime = -1;
+  private classicPhaseDirty = true;
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
@@ -146,6 +150,7 @@ export class GameScene extends Phaser.Scene {
     this.finishSurvivalTime = 0;
     if (this.mode === 'classic' || this.stage === 4 || this.level !== 1) this.slow = new TimeSlow();
     this.trapTime = 0;
+    this.classicPhaseDirty = true;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
     const startX = Math.floor(columns / 3);
     const startY = Math.floor(rows / 2);
@@ -357,6 +362,7 @@ export class GameScene extends Phaser.Scene {
 
     this.previousSnake = this.snake.map((segment) => ({ ...segment }));
     this.snake.unshift(next);
+    this.classicPhaseDirty = true;
     if (ateApple && this.stage < 3) {
       if (!grows) this.snake.pop();
       this.applesCollected += 1;
@@ -491,7 +497,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
-    return this.mode === 'campaign' && this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,this.mode === 'classic' || this.level === 3 ? index % 2 : index);
+    if (this.mode === 'classic') {
+      if (this.classicPhaseDirty || this.classicPhaseTime !== this.trapTime) {
+        this.classicPhases = classicTrapPhases(this.trapTime, this.trapCells, this.snake, this.apple);
+        this.classicPhaseTime = this.trapTime;
+        this.classicPhaseDirty = false;
+      }
+      return this.classicPhases[index] ?? 'safe';
+    }
+    return this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,this.level === 3 ? index % 2 : index);
   }
 
   private trapDanger(cell: Cell): boolean {
@@ -566,6 +580,7 @@ export class GameScene extends Phaser.Scene {
     const candidates = this.mode === 'campaign' && this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
     if (candidates.length > 0) {
       this.apple = candidates[Phaser.Math.Between(0, candidates.length - 1)];
+      this.classicPhaseDirty = true;
     } else if (this.mode === 'classic') {
       this.finish('won', 'Нет доступных клеток для яблок');
     }
