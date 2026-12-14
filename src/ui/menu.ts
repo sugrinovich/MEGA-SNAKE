@@ -13,6 +13,7 @@ import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import { LEVEL_MAP } from '../settings/levels';
 import { CLASSIC, type ClassicOptions } from '../settings/classic';
+import { loadClassicOptions, saveClassicOptions } from '../game/classicOptions';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
@@ -57,14 +58,26 @@ export function createMenu(scene: GameScene): MenuController {
   const classicTraps = element<HTMLInputElement>('classic-traps');
   const classicCharge = element<HTMLInputElement>('classic-charge');
   const classicSlow = element<HTMLInputElement>('classic-slow');
+  const savedClassic = loadClassicOptions();
+  classicBeetles.value = String(savedClassic.beetles);
+  classicTraps.value = String(savedClassic.traps);
+  classicCharge.checked = savedClassic.charge;
+  classicSlow.checked = savedClassic.slow;
   classicBeetles.max = String(CLASSIC.maxBeetles);
   classicTraps.max = String(CLASSIC.maxTraps);
   const showClassicCounts = () => {
     element<HTMLElement>('classic-beetles-value').textContent = classicBeetles.value;
     element<HTMLElement>('classic-traps-value').textContent = classicTraps.value;
   };
-  classicBeetles.addEventListener('input', showClassicCounts);
-  classicTraps.addEventListener('input', showClassicCounts);
+  const selectedClassicOptions = (): ClassicOptions => ({
+    beetles: Number(classicBeetles.value), traps: Number(classicTraps.value),
+    charge: classicCharge.checked, slow: classicSlow.checked,
+  });
+  const saveSelection = () => { showClassicCounts(); saveClassicOptions(selectedClassicOptions()); };
+  classicBeetles.addEventListener('input', saveSelection);
+  classicTraps.addEventListener('input', saveSelection);
+  classicCharge.addEventListener('change', saveSelection);
+  classicSlow.addEventListener('change', saveSelection);
   showClassicCounts();
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
@@ -197,10 +210,8 @@ export function createMenu(scene: GameScene): MenuController {
     classicBeetles.focus();
   });
   element<HTMLButtonElement>('classic-start').addEventListener('click', () => {
-    const options: ClassicOptions = {
-      beetles: Number(classicBeetles.value), traps: Number(classicTraps.value),
-      charge: classicCharge.checked, slow: classicSlow.checked,
-    };
+    const options = selectedClassicOptions();
+    saveClassicOptions(options);
     rewardGranted = false;
     scene.startClassic(options);
     screen = 'game';

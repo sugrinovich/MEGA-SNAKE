@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAUNTLET } from '../settings/gauntlet';
 import { CLASSIC, type ClassicOptions } from '../settings/classic';
+import { generateClassicLayout, type ClassicLayout } from './classicLayout';
 import { LEVEL_MAP } from '../settings/levels';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
@@ -69,6 +70,7 @@ function sameCell(a: Cell, b: Cell): boolean {
 export class GameScene extends Phaser.Scene {
   private mode: 'campaign' | 'classic' = 'campaign';
   private classicOptions: ClassicOptions = { ...CLASSIC.defaults };
+  private classicLayout: ClassicLayout = { traps: [], routes: [] };
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
@@ -185,6 +187,8 @@ export class GameScene extends Phaser.Scene {
       this.savedRun = null;
     }
     this.resumeOnCreate = false;
+    this.classicLayout = this.mode === 'classic'
+      ? generateClassicLayout(this.classicOptions, this.snake) : { traps: [], routes: [] };
 
     this.updateLayout();
     this.arenaBackdrop = this.add.image(0, 0, 'jungle').setOrigin(0);
@@ -199,7 +203,7 @@ export class GameScene extends Phaser.Scene {
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.battle = this.mode === 'classic' && this.classicOptions.beetles > 0
-      ? new BattleLevel(this, undefined, this.classicOptions.beetles, false)
+      ? new BattleLevel(this, undefined, this.classicLayout.routes, false)
       : this.mode === 'campaign' && this.level === 2 ? new BattleLevel(this,savedBattle) : null;
     this.courseTraps = this.trapCells.map(() => new TrainingTrap(this));
     if (this.apple && ((this.level !== 3 && this.trapCells.some(trap => inTrapRange(this.apple!,trap)))
@@ -482,7 +486,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get trapCells(): readonly Cell[] {
-    return this.mode === 'classic' ? GAUNTLET.traps.slice(0, this.classicOptions.traps)
+    return this.mode === 'classic' ? this.classicLayout.traps
       : this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
@@ -537,7 +541,7 @@ export class GameScene extends Phaser.Scene {
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
-    const patrolCells = new Set((this.mode === 'classic' ? BATTLE.routes.slice(0,this.classicOptions.beetles) : this.level === 2 ? BATTLE.routes : []).flat().map(cell=>`${cell.x},${cell.y}`));
+    const patrolCells = new Set((this.mode === 'classic' ? this.classicLayout.routes : this.level === 2 ? BATTLE.routes : []).flat().map(cell=>`${cell.x},${cell.y}`));
     const reachable: Cell[] = [];
     const risky: Cell[] = [];
     const distances = new Map<string,number>([[`${this.snake[0].x},${this.snake[0].y}`,0]]);

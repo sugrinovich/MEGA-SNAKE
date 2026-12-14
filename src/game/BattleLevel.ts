@@ -7,7 +7,7 @@ export type BattleState = {
   patrols: { index: number; elapsed: number; dead: boolean; emergence: number }[];
 };
 
-/** Owns level-two patrols. Scene owns all sprites. */
+/** Owns patrols for the campaign battle and optional classic mode. Scene owns all sprites. */
 export class BattleLevel {
   readonly state: BattleState;
   private readonly mobs: TrainingMob[];
@@ -15,14 +15,14 @@ export class BattleLevel {
   private readonly headings: number[];
   private readonly holes: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, saved?: BattleState, count: number = BATTLE.routes.length, private readonly staggerWaves = true) {
+  constructor(scene: Phaser.Scene, saved?: BattleState, private readonly routes: readonly (readonly Cell[])[] = BATTLE.routes, private readonly staggerWaves = true) {
     this.holes = scene.add.graphics().setDepth(2);
     this.state = saved ? structuredClone(saved) : {
-      patrols: BATTLE.routes.slice(0, count).map((_,i) => ({ index: 0, elapsed: 0, dead: false, emergence: !this.staggerWaves || i < BATTLE.waveSize ? BATTLE.emergenceMs : -1 })),
+      patrols: this.routes.map((_,i) => ({ index: 0, elapsed: 0, dead: false, emergence: !this.staggerWaves || i < BATTLE.waveSize ? BATTLE.emergenceMs : -1 })),
     };
-    this.mobs = this.state.patrols.map((patrol,i) => new TrainingMob(scene, {...BATTLE.routes[i][patrol.index]}));
+    this.mobs = this.state.patrols.map((patrol,i) => new TrainingMob(scene, {...this.routes[i][patrol.index]}));
     this.headings = this.state.patrols.map((patrol,i) => {
-      const route = BATTLE.routes[i], current = route[patrol.index], next = route[(patrol.index+1)%route.length];
+      const route = this.routes[i], current = route[patrol.index], next = route[(patrol.index+1)%route.length];
       // The original beetle image faces down (+Y).
       return Math.atan2(next.y-current.y,next.x-current.x)-Math.PI/2;
     });
@@ -59,8 +59,8 @@ export class BattleLevel {
       patrol.elapsed += delta;
       if(patrol.elapsed < BATTLE.patrolStepMs) continue;
       patrol.elapsed -= BATTLE.patrolStepMs;
-      const nextIndex = (patrol.index + 1) % BATTLE.routes[i].length;
-      const next = BATTLE.routes[i][nextIndex];
+      const nextIndex = (patrol.index + 1) % this.routes[i].length;
+      const next = this.routes[i][nextIndex];
       this.previous[i] = {...this.mobs[i].cell};
       if(blocked(next)) continue;
       if(contact(next,i)) return;

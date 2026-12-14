@@ -92,11 +92,12 @@ test('classic options add moving beetles, traps and selected abilities',()=>{
   assert.equal(scene.battle.state.patrols.length,2);
   assert.equal(scene.trapCells.length,3);
   scene.startCheckpoint();scene.activateSlow();assert.equal(scene.slow.remaining,10000);
-  scene.snake=[{x:18,y:8},{x:17,y:8},{x:16,y:8}];scene.direction={x:1,y:0};
-  scene.apple={x:19,y:8};scene.charge=9;scene.step();
+  scene.snake=[{x:9,y:8},{x:8,y:8},{x:7,y:8}];scene.direction={x:1,y:0};
+  scene.apple={x:10,y:8};scene.charge=9;scene.step();
   assert.equal(scene.charge,10);
-  scene.snake=[{x:4,y:3},{x:3,y:3},{x:2,y:3}];scene.direction={x:1,y:0};
-  scene.apple={x:25,y:1};scene.step();
+  const beetle=scene.classicLayout.routes[0][0];
+  scene.snake=[{x:beetle.x-1,y:beetle.y},{x:beetle.x-2,y:beetle.y}];scene.direction={x:1,y:0};
+  scene.apple={x:10,y:8};scene.step();
   assert.equal(scene.battle.state.patrols[0].dead,true);assert.equal(scene.charge,0);
   scene.restartRun();scene.create();
   assert.equal(scene.battle.state.patrols.length,2);assert.equal(scene.trapCells.length,3);
@@ -107,9 +108,46 @@ test('classic traps attack and unchecked abilities stay unavailable',()=>{
   const {scene}=game();
   scene.startClassic({beetles:0,traps:1,charge:false,slow:false});scene.create();
   scene.startCheckpoint();scene.activateSlow();assert.equal(scene.slow.remaining,0);
-  scene.snake=[{x:4,y:4},{x:3,y:4},{x:2,y:4}];scene.direction={x:1,y:0};
+  const trap=scene.trapCells[0];
+  const fromLeft=trap.x>=3;
+  const headX=trap.x+(fromLeft?-2:2);
+  scene.snake=[{x:headX,y:trap.y},{x:headX+(fromLeft?-1:1),y:trap.y}];
+  scene.direction={x:fromLeft?1:-1,y:0};
   scene.trapTime=5000;scene.step();
   assert.equal(scene.status,'dying');
+});
+
+test('classic layouts vary and leave a connected one-cell passage between hazards',async()=>{
+  const {generateClassicLayout}=await import(moduleUrl(resolve('src/game/classicLayout.ts')));
+  const snake=[{x:9,y:8},{x:8,y:8},{x:7,y:8}];
+  const layouts=[];
+  for(let seed=1;seed<=100;seed++) {
+    let state=seed;
+    const random=()=>((state=(state*1664525+1013904223)>>>0)/4294967296);
+    const layout=generateClassicLayout({beetles:4,traps:9,charge:true,slow:true},snake,random);
+    assert.equal(layout.routes.length,4);assert.equal(layout.traps.length,9);
+    const zones=[...layout.routes,...layout.traps.map(c=>[c,{x:c.x+1,y:c.y},{x:c.x-1,y:c.y},{x:c.x,y:c.y+1},{x:c.x,y:c.y-1}])];
+    for(let i=0;i<zones.length;i++)for(let j=i+1;j<zones.length;j++)for(const a of zones[i])for(const b of zones[j])
+      assert.ok(Math.abs(a.x-b.x)+Math.abs(a.y-b.y)>=2);
+    const blocked=new Set(zones.flat().map(c=>`${c.x},${c.y}`));
+    const visited=new Set(['9,8']),queue=[{x:9,y:8}];
+    for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const x=queue[i].x+dx,y=queue[i].y+dy,key=`${x},${y}`;
+      if(x>=0&&x<28&&y>=0&&y<16&&!blocked.has(key)&&!visited.has(key)){visited.add(key);queue.push({x,y});}
+    }
+    assert.equal(visited.size+blocked.size,28*16);
+    layouts.push(JSON.stringify(layout));
+  }
+  assert.ok(new Set(layouts).size>1);
+});
+
+test('classic options persist and invalid stored values fall back to defaults',async()=>{
+  storage.clear();
+  const {loadClassicOptions,saveClassicOptions}=await import(moduleUrl(resolve('src/game/classicOptions.ts')));
+  const options={beetles:3,traps:6,charge:true,slow:false};
+  saveClassicOptions(options);assert.deepEqual(loadClassicOptions(),options);
+  storage.set('mega-snake-classic-options-v1',JSON.stringify({...options,beetles:99,traps:-1}));
+  assert.deepEqual(loadClassicOptions(),{beetles:0,traps:0,charge:true,slow:false});
 });
 
 test('campaign attempt can resume after playing classic mode',()=>{
