@@ -1,11 +1,23 @@
 export const SKINS = [
   { id: 'emerald', description: 'Яркая изумрудная чешуя со светлым узором.', kind: 'snake', name: 'Изумрудная', price: 0, tint: 0xffffff, filter: 'none' },
   { id: 'forest', description: 'Приглушённые лесные оттенки зелёной чешуи.', kind: 'snake', name: 'Лесная', price: 10, tint: 0x9acc70, filter: 'brightness(.8) sepia(.3)' },
+  { id: 'sapphire', description: 'Синие чешуйки с ледяным узором и золотыми глазами.', kind: 'snake', name: 'Сапфировая', price: 15, tint: 0x769aff, filter: 'none' },
+  { id: 'amber', description: 'Янтарная чешуя с бордовыми полосами.', kind: 'snake', name: 'Янтарная', price: 15, tint: 0xffa04d, filter: 'none' },
+  { id: 'amethyst', description: 'Фиолетовая чешуя с лиловыми бликами.', kind: 'snake', name: 'Аметистовая', price: 15, tint: 0xc685f2, filter: 'none' },
   { id: 'ruby', description: 'Рубиновое яблоко с ярким зелёным листочком.', kind: 'apple', name: 'Рубиновое', price: 0, tint: 0xffffff, filter: 'none' },
   { id: 'sunset', description: 'Тёплый золотисто-красный оттенок спелого яблока.', kind: 'apple', name: 'Закатное', price: 10, tint: 0xffb06b, filter: 'sepia(.3) saturate(1.3)' },
+  { id: 'gold-apple', description: 'Золотое яблоко с медовым блеском.', kind: 'apple', name: 'Медовое', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'azure-apple', description: 'Синее яблоко с серебряными бликами.', kind: 'apple', name: 'Лазурное', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'rose-apple', description: 'Розовое яблоко с жемчужным сиянием.', kind: 'apple', name: 'Розовое', price: 15, tint: 0xffffff, filter: 'none' },
   { id: 'jungle-beetle', description: 'Жук джунглей с прочным панцирем. Базовый облик.', kind: 'beetle', name: 'Джунглевый', price: 0, tint: 0xffffff, filter: 'none' },
+  { id: 'scarlet-beetle', description: 'Алый панцирь с огненными узорами.', kind: 'beetle', name: 'Огненный', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'azure-beetle', description: 'Бирюзовый панцирь с серебряными краями.', kind: 'beetle', name: 'Бирюзовый', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'gold-beetle', description: 'Бронзовый жук с золотым блеском.', kind: 'beetle', name: 'Золотой', price: 15, tint: 0xffffff, filter: 'none' },
   { id: 'trap-spikes', description: 'Каменные шипы в заросшем мхом основании.', kind: 'trap', name: 'Шипы', price: 0, tint: 0xffffff, filter: 'none' },
   { id: 'trap-flower', description: 'Хищный цветок джунглей с зубастой пастью.', kind: 'trap', name: 'Хищный цветок', price: 0, tint: 0xffffff, filter: 'none' },
   { id: 'trap-spores', description: 'Фиолетовый гриб с облаком светящихся спор.', kind: 'trap', name: 'Споровый гриб', price: 0, tint: 0xffffff, filter: 'none' },
+  { id: 'trap-frost', description: 'Ледяные кристаллы вместо каменных шипов.', kind: 'trap', name: 'Ледяные шипы', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'trap-sunflower', description: 'Янтарный хищный цветок с алой пастью.', kind: 'trap', name: 'Огненный цветок', price: 15, tint: 0xffffff, filter: 'none' },
+  { id: 'trap-moonspore', description: 'Ночной гриб с сияющими голубыми спорами.', kind: 'trap', name: 'Лунный гриб', price: 15, tint: 0xffffff, filter: 'none' },
 ] as const;
 export const DEFAULT_TRAPS = ['trap-spikes', 'trap-flower', 'trap-spores'];

@@ -129,9 +129,8 @@ export function createMenu(scene: GameScene): MenuController {
 
   const profile = loadProfile();
   function applySkins(): void {
-    const snakeSkin = SKINS.find(s => s.id === profile.snake)!;
     scene.setTrapSkins(profile.trap);
-    scene.setSkins(snakeSkin.tint, SKINS.find(s => s.id === profile.apple)!.tint);
+    scene.setSkins(profile.snake, profile.apple, profile.beetle);
   }
   const inventory = createInventory(profile, applySkins);
   const persist = inventory.persist;

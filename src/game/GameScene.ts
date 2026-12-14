@@ -28,6 +28,8 @@ import { TrainingMob } from '../characters/TrainingMob';
 import mobUrl from '../characters/jungle-beetle.png';
 import { trackEvent } from '../ui/metrika';
 import { playSound } from '../ui/sound';
+import { SKIN_ART } from './skinArt';
+import { SKINS } from '../settings/skins';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
@@ -116,6 +118,9 @@ export class GameScene extends Phaser.Scene {
   private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
   private snakeTint = 0xffffff;
   private appleTint = 0xffffff;
+  private snakeSkinId = 'emerald';
+  private appleSkinId = 'ruby';
+  private beetleSkinId = 'jungle-beetle';
   private runId: string = createRunId();
   private activeMs = 0;
   private runStarted = false;
@@ -145,6 +150,11 @@ export class GameScene extends Phaser.Scene {
     });
     if (!this.textures.exists('apple')) this.load.image('apple', appleUrl);
     if (!this.textures.exists('training-mob')) this.load.image('training-mob', mobUrl);
+    for (const skin of SKINS) {
+      if (['emerald', 'forest', 'ruby', 'sunset', 'jungle-beetle', ...DEFAULT_TRAPS].includes(skin.id)) continue;
+      const key = `skin-${skin.id}`;
+      if (!this.textures.exists(key)) this.load.image(key, SKIN_ART[skin.id]);
+    }
   }
 
   create(): void {
@@ -234,7 +244,7 @@ export class GameScene extends Phaser.Scene {
       this.spawnApple();
     }
     this.updateSpriteSizes();
-    this.setSkins(this.snakeTint, this.appleTint);
+    this.setSkins(this.snakeSkinId, this.appleSkinId, this.beetleSkinId);
     this.drawPieces();
     this.callbacks.onChargeChange(this.charge);
     if (this.mode === 'classic') { this.callbacks.onTutorialChange?.(null); this.callbacks.onClassicScore?.(0); }
@@ -849,7 +859,9 @@ export class GameScene extends Phaser.Scene {
             x + Math.cos(angle) * (radius + cellSize * 0.12), y + Math.sin(angle) * (radius + cellSize * 0.12));
       }
     }
-    this.headSprite.setTint(tint).setAlpha(alpha);
+    const headTint = dying && deathProgress < 0.2 ? 0xff9090
+      : this.snakeSkinId === 'emerald' || this.snakeSkinId === 'forest' ? this.snakeTint : 0xffffff;
+    this.headSprite.setTint(headTint).setAlpha(alpha);
     this.headSprite.setPosition(head.x, head.y);
     const previousHead = this.previousSnake[0];
     const previousNeck = this.previousSnake[1];
@@ -900,15 +912,22 @@ export class GameScene extends Phaser.Scene {
     this.trapSkins = [...skins];
   }
 
-  setSkins(snakeTint: number, appleTint: number): void {
-    this.snakeTint = snakeTint;
-    this.appleTint = appleTint;
+  setSkins(snakeId: string, appleId: string, beetleId: string): void {
+    this.snakeSkinId = snakeId;
+    this.appleSkinId = appleId;
+    this.beetleSkinId = beetleId;
+    this.snakeTint = SKINS.find(skin => skin.id === snakeId)?.tint ?? 0xffffff;
+    this.appleTint = SKINS.find(skin => skin.id === appleId)?.tint ?? 0xffffff;
     if (!this.headSprite) return;
-    this.headSprite.setTint(snakeTint);
-    this.tailSprite.setColors(snakeTint);
-    this.bodySprites.forEach(sprite => sprite.setColors(snakeTint));
-    this.appleSprite.setTint(appleTint);
-    this.classicAppleSprites.forEach(sprite => sprite.setTint(appleTint));
+    this.headSprite.setTexture(snakeId === 'emerald' || snakeId === 'forest' ? 'snake-head' : `skin-${snakeId}`)
+      .setTint(snakeId === 'emerald' || snakeId === 'forest' ? this.snakeTint : 0xffffff);
+    this.tailSprite.setColors(this.snakeTint);
+    this.bodySprites.forEach(sprite => sprite.setColors(this.snakeTint));
+    const appleTexture = appleId === 'ruby' || appleId === 'sunset' ? 'apple' : `skin-${appleId}`;
+    this.appleSprite.setTexture(appleTexture).setTint(this.appleTint);
+    this.classicAppleSprites.forEach(sprite => sprite.setTexture(appleTexture).setTint(this.appleTint));
+    this.mob.setSkin(beetleId);
+    this.battle?.setBeetleSkin(beetleId);
   }
 
   getLevel(): LevelId { return this.level; }

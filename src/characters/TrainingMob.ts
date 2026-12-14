@@ -13,6 +13,8 @@ export class TrainingMob {
     this.burst = scene.add.graphics().setDepth(6);
   }
 
+  setSkin(id: string): void { this.sprite.setTexture(id === 'jungle-beetle' ? 'training-mob' : `skin-${id}`); }
+
   draw(time: number, layout: { x: number; y: number; cellSize: number }, renderCell = this.cell, heading = 0, emergence = 1): void {
     this.burst.clear();
     if (this.defeatedAt !== null) {

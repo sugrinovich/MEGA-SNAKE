@@ -509,6 +509,21 @@ test('trap loadout keeps three distinct owned skins and persists their order',as
   assert.equal(scene.courseTraps[2].image.setTextureArgs[0],'trap-0');
 });
 
+test('newly equipped art reaches the snake, apples, beetles and trap slots',()=>{
+  storage.clear();
+  const {scene}=game();
+  scene.startClassic({beetles:1,traps:3});scene.create();
+  scene.setSkins('sapphire','gold-apple','scarlet-beetle');
+  scene.setTrapSkins(['trap-frost','trap-sunflower','trap-moonspore']);
+  scene.drawPieces();
+  assert.equal(scene.headSprite.setTextureArgs[0],'skin-sapphire');
+  assert.equal(scene.appleSprite.setTextureArgs[0],'skin-gold-apple');
+  assert.ok(scene.classicAppleSprites.every(sprite=>sprite.setTextureArgs[0]==='skin-gold-apple'));
+  assert.equal(scene.battle.mobs[0].sprite.setTextureArgs[0],'skin-scarlet-beetle');
+  assert.deepEqual(scene.courseTraps.map(trap=>trap.image.setTextureArgs[0]),
+    ['skin-trap-frost','skin-trap-sunflower','skin-trap-moonspore']);
+});
+
 function battleGame() {
   storage.clear();
   const run=game();run.scene.startLevel(2);run.scene.create();run.scene.startCheckpoint();

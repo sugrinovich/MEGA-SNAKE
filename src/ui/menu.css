@@ -195,10 +195,10 @@ button { font: inherit; }
 .skin-cell img { width: 100%; height: 100%; object-fit: contain; }
 .skin-cell strong { font-size: 13px; line-height: 1.2; }
 .skin-cell small { font-size: 11px; line-height: 1.3; }
-.skin-cell.is-locked { filter: grayscale(1); }
+.skin-cell.is-locked { opacity: .84; }
 .skin-cell.is-equipped small { color: #345d20; font-weight: 800; }
 .skin-cell:hover, .skin-cell:focus-visible { outline: none; filter: brightness(1.12) drop-shadow(0 0 4px #527227); }
-.skin-cell.is-locked:hover, .skin-cell.is-locked:focus-visible { filter: grayscale(1) brightness(1.14) drop-shadow(0 0 4px #5c5533); }
+.skin-cell.is-locked:hover, .skin-cell.is-locked:focus-visible { opacity: 1; filter: brightness(1.12) drop-shadow(0 0 4px #5c5533); }
 .skin-hub .panel-content { display: flex; flex-direction: column; overflow: hidden; }
 .inventory-header, .collection-message { flex-shrink: 0; }
 #skin-catalogue { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-bottom: 22px; }

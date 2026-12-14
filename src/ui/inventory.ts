@@ -1,18 +1,12 @@
 import { buySkin, saveProfile, equipTrap, type Profile } from '../game/profile';
 import { SKINS } from '../settings/skins';
-import snakeHeadUrl from '../characters/snake-head.png';
-import appleUrl from '../game/apple.png';
-import beetleUrl from '../characters/jungle-beetle.png';
-import trapUrl from '../game/trap-flower.png';
-import spikesUrl from '../game/trap-spikes.png';
-import sporesUrl from '../game/trap-spores.png';
-const trapImages: Record<string, string> = { 'trap-spikes': spikesUrl, 'trap-flower': trapUrl, 'trap-spores': sporesUrl };
+import { SKIN_ART } from '../game/skinArt';
 
 const categories = {
-  snake: { title: 'Облики змейки', label: 'ОБЛИК ЗМЕЙКИ', image: snakeHeadUrl },
-  apple: { title: 'Облики яблока', label: 'ОБЛИК ЯБЛОКА', image: appleUrl },
-  beetle: { title: 'Облики жука', label: 'ОБЛИК ЖУКА', image: beetleUrl },
-  trap: { title: 'Облики ловушек', label: 'ОБЛИК ЛОВУШЕК', image: trapUrl },
+  snake: { title: 'Облики змейки', label: 'ОБЛИК ЗМЕЙКИ' },
+  apple: { title: 'Облики яблока', label: 'ОБЛИК ЯБЛОКА' },
+  beetle: { title: 'Облики жука', label: 'ОБЛИК ЖУКА' },
+  trap: { title: 'Облики ловушек', label: 'ОБЛИК ЛОВУШЕК' },
 };
 const kinds = ['snake', 'apple', 'beetle', 'trap'] as const;
 
@@ -45,7 +39,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
   }
 
   function preview(image: HTMLImageElement, skin: Skin): void {
-    image.src = skin.kind === 'trap' ? trapImages[skin.id] : categories[skin.kind].image;
+    image.src = SKIN_ART[skin.id];
     image.alt = '';
     image.style.filter = skin.filter;
   }

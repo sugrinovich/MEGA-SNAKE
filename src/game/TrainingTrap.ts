@@ -18,7 +18,9 @@ export class TrainingTrap {
     const x = layout.x + (cell.x + .5) * size;
     const y = layout.y + (cell.y + .5) * size;
     const pulse = (1 + Math.sin(time / 95)) / 2;
-    const visualKind = skin === 'trap-spikes' ? 0 : skin === 'trap-flower' ? 1 : skin === 'trap-spores' ? 2 : kind;
+    const visualKind = skin === 'trap-spikes' || skin === 'trap-frost' ? 0
+      : skin === 'trap-flower' || skin === 'trap-sunflower' ? 1
+        : skin === 'trap-spores' || skin === 'trap-moonspore' ? 2 : kind;
     const color = phase === 'safe' ? 0x73cfb1 : phase === 'warning' ? 0xffd65c : 0xff634b;
     // Draw exactly the same cells that the collision rule checks.
     for (let dx = -TRAPS.radius; dx <= TRAPS.radius; dx++) {
@@ -30,7 +32,8 @@ export class TrainingTrap {
           .strokeRect(x + (dx-.5)*size, y + (dy-.5)*size, size, size);
       }
     }
-    this.image.setTexture(`trap-${visualKind}`).setPosition(x,y).setRotation(0)
+    const texture = skin && !['trap-spikes', 'trap-flower', 'trap-spores'].includes(skin) ? `skin-${skin}` : `trap-${visualKind}`;
+    this.image.setTexture(texture).setPosition(x,y).setRotation(0)
       .setAlpha(phase === 'safe' ? .65 : 1).setDisplaySize(size*.95,size*.95);
     if (phase === 'safe') return;
     if (phase === 'warning') {

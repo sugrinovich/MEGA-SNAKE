@@ -31,6 +31,7 @@ export class BattleLevel {
   }
 
   get defeated(): number { return this.state.patrols.filter(p => p.dead).length; }
+  setBeetleSkin(id: string): void { this.mobs.forEach(mob => mob.setSkin(id)); }
   liveCells(): Cell[] { return this.mobs.filter((_,i) => !this.state.patrols[i].dead && this.state.patrols[i].emergence >= 0).map(mob => mob.cell); }
   at(cell: Cell): number { return this.mobs.findIndex((mob,i) => this.isActive(i) && mob.cell.x === cell.x && mob.cell.y === cell.y); }
 
