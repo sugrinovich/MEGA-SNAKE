@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAUNTLET } from '../settings/gauntlet';
+import { CLASSIC, type ClassicOptions } from '../settings/classic';
 import { LEVEL_MAP } from '../settings/levels';
 import { BATTLE, type LevelId } from '../settings/battle';
 import { BattleLevel } from './BattleLevel';
@@ -67,6 +68,7 @@ function sameCell(a: Cell, b: Cell): boolean {
 
 export class GameScene extends Phaser.Scene {
   private mode: 'campaign' | 'classic' = 'campaign';
+  private classicOptions: ClassicOptions = { ...CLASSIC.defaults };
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
@@ -196,7 +198,9 @@ export class GameScene extends Phaser.Scene {
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
-    this.battle = this.mode === 'campaign' && this.level === 2 ? new BattleLevel(this,savedBattle) : null;
+    this.battle = this.mode === 'classic' && this.classicOptions.beetles > 0
+      ? new BattleLevel(this, undefined, this.classicOptions.beetles, false)
+      : this.mode === 'campaign' && this.level === 2 ? new BattleLevel(this,savedBattle) : null;
     this.courseTraps = this.trapCells.map(() => new TrainingTrap(this));
     if (this.apple && ((this.level !== 3 && this.trapCells.some(trap => inTrapRange(this.apple!,trap)))
       || (this.level === 2 && BATTLE.routes.some(route=>route.some(cell=>sameCell(cell,this.apple!)))))) {
@@ -262,7 +266,7 @@ export class GameScene extends Phaser.Scene {
       this.beginDeath('Голова попала в зону атаки ловушки');
       return;
     }
-    if (this.battle?.defeated === BATTLE.routes.length) {
+    if (this.mode === 'campaign' && this.battle?.defeated === BATTLE.routes.length) {
       this.checkBattleVictory();
       this.drawPieces();
       return;
@@ -352,7 +356,8 @@ export class GameScene extends Phaser.Scene {
     if (ateApple && this.stage < 3) {
       if (!grows) this.snake.pop();
       this.applesCollected += 1;
-      this.charge = this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
+      this.charge = this.mode === 'classic' ? this.classicOptions.charge ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : 0
+        : this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
       this.apple = null;
       this.callbacks.onChargeChange(this.charge);
     } else {
@@ -361,6 +366,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.mode === 'classic') {
+      if (battleHit >= 0) this.hitBattleMob(battleHit);
       if (ateApple) this.callbacks.onClassicScore?.(this.applesCollected);
       if (!this.apple) this.spawnApple();
       return;
@@ -417,7 +423,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.isCharged()) { this.beginDeath('Жук опасен без заряда головы'); return; }
     this.battle.defeat(index,this.glowTime);
     this.resetCharge();
-    this.checkBattleVictory();
+    if (this.mode === 'campaign') this.checkBattleVictory();
     if (this.status === 'playing') this.persistRun();
   }
 
@@ -441,7 +447,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   activateSlow(): void {
-    if (this.mode === 'classic' || (this.level === 1 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
+    if ((this.mode === 'classic' && !this.classicOptions.slow) || (this.mode === 'campaign' && this.level === 1 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.mode === 'campaign' && this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
     this.persistRun();
   }
@@ -476,11 +482,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get trapCells(): readonly Cell[] {
-    return this.mode === 'classic' ? [] : this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
+    return this.mode === 'classic' ? GAUNTLET.traps.slice(0, this.classicOptions.traps)
+      : this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
   private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
-    return this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,this.level === 3 ? index % 2 : index);
+    return this.mode === 'campaign' && this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,this.mode === 'classic' || this.level === 3 ? index % 2 : index);
   }
 
   private trapDanger(cell: Cell): boolean {
@@ -527,19 +534,10 @@ export class GameScene extends Phaser.Scene {
 
   private spawnApple(): void {
     if (this.stage >= 3) return;
-    if (this.mode === 'classic') {
-      const free: Cell[] = [];
-      for (let y = 0; y < SNAKE_SETTINGS.rows; y++) for (let x = 0; x < this.columns; x++) {
-        if (!this.snake.some(segment => segment.x === x && segment.y === y)) free.push({ x, y });
-      }
-      if (free.length === 0) { this.finish('won', 'Всё поле заполнено'); return; }
-      this.apple = free[Phaser.Math.Between(0, free.length - 1)];
-      return;
-    }
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
-    const patrolCells = new Set(this.level === 2 ? BATTLE.routes.flat().map(cell=>`${cell.x},${cell.y}`) : []);
+    const patrolCells = new Set((this.mode === 'classic' ? BATTLE.routes.slice(0,this.classicOptions.beetles) : this.level === 2 ? BATTLE.routes : []).flat().map(cell=>`${cell.x},${cell.y}`));
     const reachable: Cell[] = [];
     const risky: Cell[] = [];
     const distances = new Map<string,number>([[`${this.snake[0].x},${this.snake[0].y}`,0]]);
@@ -556,14 +554,16 @@ export class GameScene extends Phaser.Scene {
         const distance = (distances.get(`${cell.x},${cell.y}`) ?? 0) + 1;
         distances.set(key,distance);
         if (!patrolCells.has(key) && !this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
-        else if (this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
-        if (this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
+        else if (this.mode === 'campaign' && this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
+        if (this.mode !== 'campaign' || this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
       }
     }
 
-    const candidates = this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
+    const candidates = this.mode === 'campaign' && this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
     if (candidates.length > 0) {
       this.apple = candidates[Phaser.Math.Between(0, candidates.length - 1)];
+    } else if (this.mode === 'classic') {
+      this.finish('won', 'Нет доступных клеток для яблок');
     }
   }
 
@@ -811,7 +811,15 @@ export class GameScene extends Phaser.Scene {
 
   getMode(): 'campaign' | 'classic' { return this.mode; }
 
-  startClassic(): void {
+  getClassicOptions(): Readonly<ClassicOptions> { return this.classicOptions; }
+
+  startClassic(options: ClassicOptions = { ...CLASSIC.defaults }): void {
+    this.classicOptions = {
+      beetles: Math.max(0, Math.min(CLASSIC.maxBeetles, Math.trunc(options.beetles) || 0)),
+      traps: Math.max(0, Math.min(CLASSIC.maxTraps, Math.trunc(options.traps) || 0)),
+      charge: options.charge === true,
+      slow: options.slow === true,
+    };
     this.mode = 'classic';
     this.level = 1;
     this.savedRun = null;

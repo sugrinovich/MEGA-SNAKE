@@ -12,11 +12,12 @@ import { createLevelMap } from './levelMap';
 import './levelMap.css';
 import { SNAKE_SETTINGS } from '../settings/snake';
 import { LEVEL_MAP } from '../settings/levels';
+import { CLASSIC, type ClassicOptions } from '../settings/classic';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
 
-type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'game' | 'pause' | 'exit' | 'result';
+type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'classic' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -47,10 +48,24 @@ export function createMenu(scene: GameScene): MenuController {
     lobby: element<HTMLElement>('lobby-menu'),
     map: element<HTMLElement>('map-menu'),
     settings: element<HTMLElement>('settings-menu'),
+    classic: element<HTMLElement>('classic-menu'),
     exit: element<HTMLElement>('exit-menu'),
     result: element<HTMLElement>('result-menu'),
   };
   const continueButton = element<HTMLButtonElement>('continue-game');
+  const classicBeetles = element<HTMLInputElement>('classic-beetles');
+  const classicTraps = element<HTMLInputElement>('classic-traps');
+  const classicCharge = element<HTMLInputElement>('classic-charge');
+  const classicSlow = element<HTMLInputElement>('classic-slow');
+  classicBeetles.max = String(CLASSIC.maxBeetles);
+  classicTraps.max = String(CLASSIC.maxTraps);
+  const showClassicCounts = () => {
+    element<HTMLElement>('classic-beetles-value').textContent = classicBeetles.value;
+    element<HTMLElement>('classic-traps-value').textContent = classicTraps.value;
+  };
+  classicBeetles.addEventListener('input', showClassicCounts);
+  classicTraps.addEventListener('input', showClassicCounts);
+  showClassicCounts();
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');
   const readyHint = element<HTMLDivElement>('ready-hint');
@@ -128,6 +143,7 @@ export function createMenu(scene: GameScene): MenuController {
     screens.lobby.hidden = screen !== 'lobby';
     screens.map.hidden = screen !== 'map';
     screens.settings.hidden = screen !== 'settings';
+    screens.classic.hidden = screen !== 'classic';
     screens.exit.hidden = screen !== 'exit';
     screens.result.hidden = screen !== 'result';
     inventory.render();
@@ -176,11 +192,24 @@ export function createMenu(scene: GameScene): MenuController {
     levelMap.open();
   });
   element<HTMLButtonElement>('classic-game').addEventListener('click', () => {
+    screen = 'classic';
+    render();
+    classicBeetles.focus();
+  });
+  element<HTMLButtonElement>('classic-start').addEventListener('click', () => {
+    const options: ClassicOptions = {
+      beetles: Number(classicBeetles.value), traps: Number(classicTraps.value),
+      charge: classicCharge.checked, slow: classicSlow.checked,
+    };
     rewardGranted = false;
-    scene.startClassic();
+    scene.startClassic(options);
     screen = 'game';
     render();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  element<HTMLButtonElement>('classic-back').addEventListener('click', () => {
+    screen = 'lobby';
+    render();
   });
   element<HTMLButtonElement>('map-back').addEventListener('click', () => {
     screen = 'lobby';
@@ -215,7 +244,7 @@ export function createMenu(scene: GameScene): MenuController {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   element<HTMLButtonElement>('result-main').addEventListener('click', () => {
-    screen = scene.getMode() === 'classic' ? 'lobby' : 'map';
+    screen = scene.getMode() === 'classic' ? 'classic' : 'map';
     render();
     if (screen === 'map') levelMap.open();
   });
@@ -258,7 +287,7 @@ export function createMenu(scene: GameScene): MenuController {
     event.preventDefault();
     if (screen === 'game') pause();
     else if (screen === 'pause') { resume(); return; }
-    else if (screen === 'settings' || screen === 'map') screen = 'lobby';
+    else if (screen === 'settings' || screen === 'map' || screen === 'classic') screen = 'lobby';
     else if (screen === 'lobby' || screen === 'exit' || screen === 'result') screen = 'main';
     render();
   });
@@ -267,8 +296,8 @@ export function createMenu(scene: GameScene): MenuController {
   return {
     isPlaying: () => screen === 'game',
     setClassicScore: (apples) => {
-      slowButton.hidden = true;
-      element<HTMLElement>('charge-panel').hidden = true;
+      slowButton.hidden = !scene.getClassicOptions().slow;
+      element<HTMLElement>('charge-panel').hidden = !scene.getClassicOptions().charge;
       element<HTMLElement>('training-stage-label').textContent = 'ОБЫЧНЫЙ РЕЖИМ';
       trainingGoal.textContent = `Яблоки ${apples}`;
     },
@@ -294,7 +323,7 @@ export function createMenu(scene: GameScene): MenuController {
       const label = active ? `Замедление · ${Math.ceil(remaining / 1000)} с` : cooldown > 0 ? `Зарядка · ${Math.ceil(cooldown / 1000)} с` : 'Готово · Пробел';
       const status = element<HTMLElement>('slow-status');
       if (status.textContent !== label) status.textContent = label;
-      element<HTMLElement>('slow-fill').style.width = `${100 * (active ? remaining / (currentLevel === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs) : 1 - cooldown / TIME_SLOW.cooldownMs)}%`;
+      element<HTMLElement>('slow-fill').style.width = `${100 * (active ? remaining / (scene.getMode() === 'campaign' && currentLevel === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs) : 1 - cooldown / TIME_SLOW.cooldownMs)}%`;
       slowButton.setAttribute('aria-label', `Поток времени. ${label}`);
     },
     setTutorial: (stage) => {
@@ -323,11 +352,11 @@ export function createMenu(scene: GameScene): MenuController {
       chargeMeter.style.setProperty('--charge-cutoff', `${100 - charge / SNAKE_SETTINGS.applesToCharge * 100}%`);
       chargeMeter.style.setProperty('--charge-strength', String(charge / SNAKE_SETTINGS.applesToCharge));
       chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
-      if (currentLevel === 1 && currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
+      if (scene.getMode() === 'campaign' && currentLevel === 1 && currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = scene.getMode() === 'classic' ? 'Собирай яблоки и расти. Избегай стен и собственного хвоста. Нажми любую клавишу для старта.' : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      readyHint.textContent = scene.getMode() === 'classic' ? 'Собирай яблоки и избегай опасностей. Заряженная голова побеждает жуков; пробел замедляет время, если способности включены. Нажми любую клавишу для старта.' : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
     showResult: ({ won, reason, apples, level = 1, reward = LEVEL_MAP.completionReward, mode = 'campaign' }) => {
       if (mode === 'classic') {
@@ -336,7 +365,7 @@ export function createMenu(scene: GameScene): MenuController {
         resultReason.textContent = reason;
         resultScore.textContent = String(apples);
         element<HTMLElement>('result-level-label').textContent = 'ОБЫЧНЫЙ РЕЖИМ · РЕЗУЛЬТАТ';
-        element<HTMLButtonElement>('result-main').textContent = 'В меню ←';
+        element<HTMLButtonElement>('result-main').textContent = 'К настройкам ←';
         screen = 'result'; render();
         element<HTMLButtonElement>('result-main').focus({ preventScroll: true });
         return;

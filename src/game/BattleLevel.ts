@@ -15,10 +15,10 @@ export class BattleLevel {
   private readonly headings: number[];
   private readonly holes: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, saved?: BattleState) {
+  constructor(scene: Phaser.Scene, saved?: BattleState, count: number = BATTLE.routes.length, private readonly staggerWaves = true) {
     this.holes = scene.add.graphics().setDepth(2);
     this.state = saved ? structuredClone(saved) : {
-      patrols: BATTLE.routes.map((_,i) => ({ index: 0, elapsed: 0, dead: false, emergence: i < BATTLE.waveSize ? BATTLE.emergenceMs : -1 })),
+      patrols: BATTLE.routes.slice(0, count).map((_,i) => ({ index: 0, elapsed: 0, dead: false, emergence: !this.staggerWaves || i < BATTLE.waveSize ? BATTLE.emergenceMs : -1 })),
     };
     this.mobs = this.state.patrols.map((patrol,i) => new TrainingMob(scene, {...BATTLE.routes[i][patrol.index]}));
     this.headings = this.state.patrols.map((patrol,i) => {
@@ -50,7 +50,7 @@ export class BattleLevel {
       const patrol = this.state.patrols[i];
       if(patrol.dead) continue;
       if (patrol.emergence < BATTLE.emergenceMs) {
-        if (i >= BATTLE.waveSize && !this.state.patrols.slice(0,BATTLE.waveSize).every(p=>p.dead)) continue;
+        if (this.staggerWaves && i >= BATTLE.waveSize && !this.state.patrols.slice(0,BATTLE.waveSize).every(p=>p.dead)) continue;
         // Wait for the snake/apple to clear the hole, including at the end of the animation.
         if (spawnBlocked(this.mobs[i].cell)) continue;
         patrol.emergence = Math.min(BATTLE.emergenceMs, Math.max(0,patrol.emergence) + delta);

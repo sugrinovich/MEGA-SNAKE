@@ -85,6 +85,33 @@ test('classic mode grows past campaign limit without hazards or campaign rewards
   scene.restartRun();scene.create();assert.equal(scene.snake.length,3);assert.equal(scene.applesCollected,0);
 });
 
+test('classic options add moving beetles, traps and selected abilities',()=>{
+  storage.clear();
+  const {scene}=game();
+  scene.startClassic({beetles:2,traps:3,charge:true,slow:true});scene.create();
+  assert.equal(scene.battle.state.patrols.length,2);
+  assert.equal(scene.trapCells.length,3);
+  scene.startCheckpoint();scene.activateSlow();assert.equal(scene.slow.remaining,10000);
+  scene.snake=[{x:18,y:8},{x:17,y:8},{x:16,y:8}];scene.direction={x:1,y:0};
+  scene.apple={x:19,y:8};scene.charge=9;scene.step();
+  assert.equal(scene.charge,10);
+  scene.snake=[{x:4,y:3},{x:3,y:3},{x:2,y:3}];scene.direction={x:1,y:0};
+  scene.apple={x:25,y:1};scene.step();
+  assert.equal(scene.battle.state.patrols[0].dead,true);assert.equal(scene.charge,0);
+  scene.restartRun();scene.create();
+  assert.equal(scene.battle.state.patrols.length,2);assert.equal(scene.trapCells.length,3);
+});
+
+test('classic traps attack and unchecked abilities stay unavailable',()=>{
+  storage.clear();
+  const {scene}=game();
+  scene.startClassic({beetles:0,traps:1,charge:false,slow:false});scene.create();
+  scene.startCheckpoint();scene.activateSlow();assert.equal(scene.slow.remaining,0);
+  scene.snake=[{x:4,y:4},{x:3,y:4},{x:2,y:4}];scene.direction={x:1,y:0};
+  scene.trapTime=5000;scene.step();
+  assert.equal(scene.status,'dying');
+});
+
 test('campaign attempt can resume after playing classic mode',()=>{
   storage.clear();
   const {scene}=game();
@@ -228,6 +255,13 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const menu=createMenu(scene);
   assert.equal(elements.get('inventory-apples').textContent,'0');
   elements.get('new-game').click();
+  elements.get('classic-game').click();
+  assert.equal(elements.get('classic-menu').hidden,false);
+  elements.get('classic-beetles').value='2';
+  elements.get('classic-beetles').handlers.input();
+  assert.equal(elements.get('classic-beetles-value').textContent,'2');
+  elements.get('classic-back').click();
+  assert.equal(elements.get('lobby-menu').hidden,false);
   elements.get('play-game').click();
   elements.get('map-viewport').children[0].children[0].click();
   elements.get('pause-button').click();

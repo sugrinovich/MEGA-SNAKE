@@ -30,7 +30,7 @@
               <div id="charge-segments" class="charge-segments" aria-hidden="true"></div>
             </div>
           </div>
-          <button id="slow-ability" class="slow-ability" hidden type="button" aria-keyshortcuts="Space" title="Замедлить время: 8 секунд в обучении, 10 на втором уровне. Перезарядка — 30 секунд.">
+          <button id="slow-ability" class="slow-ability" hidden type="button" aria-keyshortcuts="Space" title="Замедлить время: 8 секунд в обучении, 10 на остальных аренах. Перезарядка — 30 секунд.">
             <img id="slow-icon" alt="">
             <span class="slow-copy"><strong>Поток времени</strong><span id="slow-status">Готово · Пробел</span><span class="slow-track"><i id="slow-fill"></i></span></span>
           </button>
@@ -113,6 +113,21 @@
                   <button id="open-settings" class="menu-button" type="button">Настройки <span>⚙</span></button>
                   <button id="back-main" class="menu-button quiet" type="button">Назад <span>←</span></button>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="classic-menu" class="menu-screen classic-menu" aria-label="Настройки обычного режима" hidden>
+            <div class="panel-content">
+              <div class="section-label">ОБЫЧНЫЙ РЕЖИМ</div>
+              <h2>Настроить игру</h2>
+              <label class="classic-setting" for="classic-beetles"><span>Жуки <strong id="classic-beetles-value">0</strong></span><input id="classic-beetles" type="range" min="0" max="4" value="0"></label>
+              <label class="classic-setting" for="classic-traps"><span>Ловушки <strong id="classic-traps-value">0</strong></span><input id="classic-traps" type="range" min="0" max="9" value="0"></label>
+              <label class="classic-toggle" for="classic-charge"><span>Заряженная голова<small>После 10 яблок можно победить жука</small></span><input id="classic-charge" type="checkbox"></label>
+              <label class="classic-toggle" for="classic-slow"><span>Замедление времени<small>Пробел замедляет игру на 10 секунд</small></span><input id="classic-slow" type="checkbox"></label>
+              <div class="classic-actions">
+                <button id="classic-start" class="menu-button primary" type="button">Начать <span>↗</span></button>
+                <button id="classic-back" class="menu-button quiet" type="button">Назад <span>←</span></button>
               </div>
             </div>
           </section>

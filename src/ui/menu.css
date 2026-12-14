@@ -46,7 +46,7 @@ button { font: inherit; }
 
 /* The image includes a tall wooden crown and curved parchment corners.
    Insets are measured against each panel, independent of the viewport. */
-.main-actions, .skin-hub, .lobby-content, .settings-menu, .exit-menu, .result-menu, .skin-dialog {
+.main-actions, .skin-hub, .lobby-content, .settings-menu, .classic-menu, .exit-menu, .result-menu, .skin-dialog {
   background: transparent url('./assets/panel.png') center / 100% 100% no-repeat;
 }
 .main-actions, .skin-hub, .lobby-content { position: relative; min-width: 0; }
@@ -123,6 +123,16 @@ button { font: inherit; }
   letter-spacing: -.025em;
 }
 .inventory-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.classic-menu { width: min(650px, 100%); height: min(740px, 100%); inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
+.classic-menu .panel-content { inset: 17% 16% 10%; display: flex; flex-direction: column; gap: 14px; }
+.classic-menu h2 { margin: 0 0 4px; color: #542910; font-size: clamp(25px, 3vw, 34px); }
+.classic-setting, .classic-toggle { display: grid; gap: 8px; color: #542910; font-weight: 800; }
+.classic-setting span { display: flex; justify-content: space-between; }
+.classic-setting input { width: 100%; accent-color: #7aa637; }
+.classic-toggle { grid-template-columns: 1fr auto; align-items: center; }
+.classic-toggle small { display: block; font-size: 12px; font-weight: 500; }
+.classic-toggle input { width: 22px; height: 22px; accent-color: #7aa637; }
+.classic-actions { display: grid; gap: 8px; margin-top: auto; }
 .apple-balance { display: grid; justify-items: end; gap: 2px; color: #71401a; }
 .apple-balance span { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .apple-balance strong { font-size: clamp(24px, 2.4vw, 34px); line-height: 1; }
