@@ -17,6 +17,7 @@ import { loadClassicOptions, saveClassicOptions } from '../game/classicOptions';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
+import { trackScreen } from './metrika';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'classic' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -127,6 +128,7 @@ export function createMenu(scene: GameScene): MenuController {
   applySkins();
   let rewardGranted = false;
   let screen: Screen = 'main';
+  let trackedScreen = '';
   let lobbyMode: LobbyMode = 'new';
   // A finished attempt does not end the player's saved game session.
   const canContinue = (): boolean => profile.hasStartedGame || scene.canContinue();
@@ -145,6 +147,9 @@ export function createMenu(scene: GameScene): MenuController {
   const levelMap = createLevelMap(beginLevel, level => profile.levelStars[level - 1]);
 
   function render(): void {
+    const virtualScreen = screen === 'game' || screen === 'pause' || screen === 'result'
+      ? `${scene.getMode()}/${screen}${scene.getMode() === 'campaign' ? `/level-${scene.getLevel()}` : ''}` : screen;
+    if (virtualScreen !== trackedScreen) { trackScreen(virtualScreen); trackedScreen = virtualScreen; }
     overlay.hidden = screen === 'game';
     overlay.classList.toggle('is-game-overlay', screen === 'pause' || screen === 'result');
     hud.hidden = screen !== 'game' && screen !== 'pause' && screen !== 'result';

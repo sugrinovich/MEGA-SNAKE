@@ -1,0 +1,32 @@
+type MetrikaCall = (counter: number, method: 'init' | 'hit', ...args: unknown[]) => void;
+type QueuedMetrika = MetrikaCall & { a?: unknown[][]; l?: number };
+
+declare global {
+  interface Window { ym?: MetrikaCall }
+}
+
+const configuredId = import.meta.env?.VITE_YANDEX_METRIKA_ID;
+const counterId = configuredId && /^[1-9]\d*$/.test(configuredId) ? Number(configuredId) : 0;
+const enabled = Number.isSafeInteger(counterId) && counterId > 0;
+let initialized = false;
+
+export function initMetrika(): void {
+  if (!enabled || !import.meta.env?.PROD || initialized) return;
+  initialized = true;
+  if (!window.ym) {
+    const queued: QueuedMetrika = (...args) => { (queued.a ??= []).push(args); };
+    queued.l = Date.now();
+    window.ym = queued;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://mc.yandex.ru/metrika/tag.js';
+    document.head.append(script);
+  }
+  window.ym(counterId, 'init', { defer: true, clickmap: true, trackLinks: true, accurateTrackBounce: true });
+}
+
+export function trackScreen(screen: string): void {
+  if (!enabled || !window.ym) return;
+  const url = `${window.location.origin}${window.location.pathname}#/${screen}`;
+  window.ym(counterId, 'hit', url, { title: `Mega Snake — ${screen}` });
+}

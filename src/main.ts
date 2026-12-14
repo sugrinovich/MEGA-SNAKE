@@ -3,7 +3,9 @@ import './ui/menu.css';
 import { createGame } from './game/config';
 import { GameScene } from './game/GameScene';
 import { createMenu, type MenuController } from './ui/menu';
+import { initMetrika } from './ui/metrika';
 
+initMetrika();
 let menu: MenuController | undefined;
 const scene = new GameScene({
   isGameActive: () => menu?.isPlaying() ?? false,
