@@ -26,6 +26,7 @@ import sporesUrl from './trap-spores.png';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { TrainingMob } from '../characters/TrainingMob';
 import mobUrl from '../characters/jungle-beetle.png';
+import { trackEvent } from '../ui/metrika';
 
 type Cell = { x: number; y: number };
 type Direction = Cell;
@@ -66,6 +67,10 @@ const DIRECTIONS: Record<string, Direction> = {
 
 function sameCell(a: Cell, b: Cell): boolean {
   return a.x === b.x && a.y === b.y;
+}
+
+function createRunId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -110,6 +115,9 @@ export class GameScene extends Phaser.Scene {
   private layout: BoardLayout = { x: 0, y: 0, cellSize: 32 };
   private snakeTint = 0xffffff;
   private appleTint = 0xffffff;
+  private runId: string = createRunId();
+  private activeMs = 0;
+  private runStarted = false;
   private arenaBackdrop!: Phaser.GameObjects.Image;
   private arenaFrame!: Phaser.GameObjects.Image;
   private boardGraphics!: Phaser.GameObjects.Graphics;
@@ -176,6 +184,9 @@ export class GameScene extends Phaser.Scene {
     const savedMob = this.savedRun?.mob;
     const savedBattle = this.savedRun?.battle;
     if (this.savedRun && this.mode === 'campaign') {
+      this.runId = this.savedRun.runId ?? createRunId();
+      this.activeMs = this.savedRun.activeMs ?? 0;
+      this.runStarted = this.savedRun.started;
       Object.assign(this.slow, this.savedRun.slow ?? { remaining: 0, cooldown: 0 });
       this.snake = this.savedRun.snake;
       this.previousSnake = this.snake.map(segment => ({ ...segment }));
@@ -247,6 +258,7 @@ export class GameScene extends Phaser.Scene {
       || (this.stage === 4 && this.slowPassed === TRAINING_SETTINGS.slowPassage.length);
     const realDelta = Math.min(delta, this.stepMs);
     if (this.status === 'playing') {
+      this.activeMs += realDelta;
       delta = this.slow.advance(Math.min(delta, this.stepMs));
       this.callbacks.onSlowChange?.(this.slow.snapshot());
     }
@@ -256,7 +268,7 @@ export class GameScene extends Phaser.Scene {
       this.drawPieces();
       if (this.deathTime >= SNAKE_SETTINGS.deathResultDelayMs) {
         if (this.mode === 'classic' || this.level !== 1) this.finish('lost', this.deathReason);
-        else { this.retryCheckpoint = true; this.restartRun(); }
+        else { this.trackEnd('defeat'); this.retryCheckpoint = true; this.restartRun(); }
       }
       return;
     }
@@ -466,12 +478,33 @@ export class GameScene extends Phaser.Scene {
   activateSlow(): void {
     if ((this.mode === 'classic' && !this.classicOptions.slow) || (this.mode === 'campaign' && this.level === 1 && this.stage !== 4) || this.status !== 'playing' || !this.callbacks.isGameActive() || !this.slow.activate(this.mode === 'campaign' && this.level === 1 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs)) return;
     this.callbacks.onSlowChange?.(this.slow.snapshot());
+    trackEvent('ability_used', { run_id: this.runId, mode: this.mode, level: this.level, phase: this.stage, ability: 'time_slow' });
     this.persistRun();
+  }
+
+  private trackStart(): void {
+    if (this.runStarted) return;
+    this.runStarted = true;
+    trackEvent('game_start', { run_id: this.runId, mode: this.mode, level: this.level, phase: this.stage });
+  }
+
+  private trackEnd(outcome: 'victory' | 'defeat'): void {
+    if (!this.runStarted) return;
+    trackEvent('game_over', { run_id: this.runId, mode: this.mode, level: this.level,
+      phase: this.stage, score: this.applesCollected, duration_sec: Math.floor(this.activeMs / 1000), outcome });
+    this.runStarted = false;
+  }
+
+  private newRunId(): void {
+    this.runId = createRunId();
+    this.activeMs = 0;
+    this.runStarted = false;
   }
 
   startCheckpoint(): boolean {
     if (this.status !== 'ready') return false;
     this.status = 'playing';
+    this.trackStart();
     this.timeSinceStep = 0;
     this.spawnApple();
     this.callbacks.onReadyChange(false);
@@ -482,6 +515,7 @@ export class GameScene extends Phaser.Scene {
   dismissTutorial(): void {
     if (this.status !== 'intro') return;
     this.status = 'playing';
+    this.trackStart();
     this.timeSinceStep = 0;
     if (this.stage !== 2 || !this.isCharged()) this.spawnApple();
     this.callbacks.onTutorialChange?.(null);
@@ -490,6 +524,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private advanceStage(stage: TrainingStage): void {
+    trackEvent(`phase_${stage}_reached`, { run_id: this.runId, mode: this.mode, level: this.level,
+      phase: stage, score: this.applesCollected, duration_sec: Math.floor(this.activeMs / 1000) });
     this.checkpoint = stage;
     saveTrainingCheckpoint(stage);
     this.savedRun = null;
@@ -877,6 +913,7 @@ export class GameScene extends Phaser.Scene {
   getClassicOptions(): Readonly<ClassicOptions> { return this.classicOptions; }
 
   startClassic(options: ClassicOptions = { ...CLASSIC.defaults }): void {
+    this.newRunId();
     this.classicOptions = {
       beetles: Math.max(0, Math.min(CLASSIC.maxBeetles, Math.trunc(options.beetles) || 0)),
       traps: Math.max(0, Math.min(CLASSIC.maxTraps, Math.trunc(options.traps) || 0)),
@@ -909,6 +946,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   restartRun(fromBeginning = false): void {
+    this.newRunId();
     if (this.mode === 'classic') { this.savedRun = null; this.scene.restart(); return; }
     if (fromBeginning) { this.slow = new TimeSlow(); this.retryCheckpoint = false; this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.savedRun = null;
@@ -940,6 +978,7 @@ export class GameScene extends Phaser.Scene {
   private persistRun(): void {
     if (this.mode === 'classic' || !this.runAvailable) return;
     saveRun({
+      runId: this.runId, activeMs: this.activeMs,
       level: this.level, battle: this.battle?.state,
       snake: this.snake,
       direction: this.direction,
@@ -960,6 +999,7 @@ export class GameScene extends Phaser.Scene {
 
   private finish(status: 'won' | 'lost', reason: string): void {
     this.status = status;
+    this.trackEnd(status === 'won' ? 'victory' : 'defeat');
     if (this.mode === 'classic') { this.callbacks.onResult({ won: status === 'won', reason, apples: this.applesCollected, mode: 'classic', reward: 0 }); return; }
     if (status === 'won' && this.level === 1) { this.checkpoint = 1; saveTrainingCheckpoint(1); }
     this.runAvailable = false;

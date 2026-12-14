@@ -28,6 +28,7 @@ const modules = new Map();
 function moduleUrl(path) {
   if (modules.has(path)) return modules.get(path);
   let code = stripTypeScriptTypes(readFileSync(path, 'utf8'), { mode: 'transform' });
+  if (path.endsWith('/src/ui/metrika.ts')) code = code.replaceAll('import.meta.env', "{VITE_YANDEX_METRIKA_ID:'115069550',PROD:true,DEV:false}");
   code = code.replace(/import\s+['"][^'"]+\.css['"];?/g, '');
   code = code.replace(/from\s+(['"])([^'"]+)\1/g, (_, quote, specifier) => {
     const url = specifier === 'phaser' ? phaser : specifier.endsWith('.png')
@@ -45,6 +46,8 @@ globalThis.localStorage = {
   setItem:(key,value)=>storage.set(key,value),
   removeItem:key=>storage.delete(key),
 };
+const analyticsCalls = [];
+globalThis.window = {ym: (...args) => analyticsCalls.push(args)};
 const {GameScene} = await import(moduleUrl(resolve('src/game/GameScene.ts')));
 const {saveRun,loadRun} = await import(moduleUrl(resolve('src/game/savedRun.ts')));
 function game() {
@@ -64,6 +67,23 @@ function almostCharged(scene) {
   scene.direction={x:1,y:0};
   scene.apple={x:20,y:8};
 }
+
+test('analytics keeps one run id from start through result and changes it on restart',()=>{
+  storage.clear(); analyticsCalls.length=0;
+  const {scene}=game();
+  scene.startClassic(); scene.create(); scene.startCheckpoint();
+  scene.snake=[{x:27,y:8},{x:26,y:8},{x:25,y:8}];
+  scene.direction={x:1,y:0}; scene.step();
+  for(let i=0;i<8;i++)scene.update(0,210);
+  const goals=analyticsCalls.filter(call=>call[1]==='reachGoal');
+  assert.deepEqual(goals.map(call=>call[2]),['game_start','game_over']);
+  assert.equal(goals[0][3].run_id,goals[1][3].run_id);
+  assert.equal(goals[1][3].outcome,'defeat');
+  scene.restartRun(); scene.create(); scene.startCheckpoint();
+  const starts=analyticsCalls.filter(call=>call[2]==='game_start');
+  assert.equal(starts.length,2);
+  assert.notEqual(starts[0][3].run_id,starts[1][3].run_id);
+});
 
 test('classic mode grows past campaign limit without hazards or campaign rewards',()=>{
   storage.clear();

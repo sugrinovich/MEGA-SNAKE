@@ -17,7 +17,7 @@ import { loadClassicOptions, saveClassicOptions } from '../game/classicOptions';
 import snakeHeadUrl from '../characters/snake-head.png';
 import chargeAbilityUrl from './assets/charged-head.png';
 import type { TrainingStage } from '../game/trainingProgress';
-import { trackScreen } from './metrika';
+import { trackEvent, trackScreen } from './metrika';
 
 type Screen = 'main' | 'lobby' | 'map' | 'settings' | 'classic' | 'game' | 'pause' | 'exit' | 'result';
 type LobbyMode = 'new' | 'continue';
@@ -254,6 +254,7 @@ export function createMenu(scene: GameScene): MenuController {
     render();
   });
   element<HTMLButtonElement>('result-restart').addEventListener('click', () => {
+    trackEvent('restart', { mode: scene.getMode(), level: scene.getLevel() });
     startRun();
     screen = 'game';
     render();

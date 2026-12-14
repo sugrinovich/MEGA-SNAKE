@@ -9,6 +9,8 @@ import type { TrainingStage } from './trainingProgress';
 
 type Cell = { x: number; y: number };
 export type SavedRun = {
+  runId?: string;
+  activeMs?: number;
   level?: LevelId;
   battle?: BattleState;
   snake: Cell[];
@@ -40,6 +42,8 @@ function isCell(value: unknown): value is Cell {
 function isSavedRun(value: unknown): value is SavedRun {
   if (!value || typeof value !== 'object') return false;
   const run = value as SavedRun;
+  if (run.runId !== undefined && (typeof run.runId !== 'string' || run.runId.length > 100)) return false;
+  if (run.activeMs !== undefined && (!Number.isFinite(run.activeMs) || run.activeMs < 0)) return false;
   if (typeof run.started !== 'boolean' || !Number.isInteger(run.score)
     || run.score < 0 || run.score > (run.level === 2 || run.level === 3 ? (run.level === 3 ? GAUNTLET.columns : BATTLE.columns) * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
     || !Array.isArray(run.snake) || run.snake.length !== Math.min(SNAKE_SETTINGS.maxLength,SNAKE_SETTINGS.startingLength + run.score)
