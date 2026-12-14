@@ -35,7 +35,7 @@ jobs:
 
       - name: Typecheck and build
         env:
-          VITE_YANDEX_METRIKA_ID: ${{ vars.YANDEX_METRIKA_ID }}
+          VITE_YANDEX_METRIKA_ID: ${{ vars.YANDEX_METRIKA_ID || '115069550' }}
         run: npm run build
 
       - name: Setup Pages
