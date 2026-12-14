@@ -128,11 +128,20 @@ button { font: inherit; }
 .classic-menu h2 { margin: 0 0 4px; color: #542910; font-size: clamp(25px, 3vw, 34px); }
 .classic-setting, .classic-toggle { display: grid; gap: 8px; color: #542910; font-weight: 800; }
 .classic-setting span { display: flex; justify-content: space-between; }
-.classic-setting input { width: 100%; accent-color: #7aa637; }
+.classic-setting input[type='range'] { width: 100%; height: 28px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.classic-setting input[type='range']::-webkit-slider-runnable-track { height: 12px; border: 2px solid #8b4817; border-radius: 999px; background: linear-gradient(#c87928, #8c4618); box-shadow: inset 0 2px 3px #51271088, 0 1px 0 #fff0bd; }
+.classic-setting input[type='range']::-moz-range-track { height: 8px; border: 2px solid #8b4817; border-radius: 999px; background: linear-gradient(#c87928, #8c4618); box-shadow: inset 0 2px 3px #51271088, 0 1px 0 #fff0bd; }
+.classic-setting input[type='range']::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; appearance: none; border: 3px solid #89500e; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a5, #f2b42f 65%, #b66b13); box-shadow: 0 2px 4px #54291088; }
+.classic-setting input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #89500e; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a5, #f2b42f 65%, #b66b13); box-shadow: 0 2px 4px #54291088; }
 .classic-toggle { grid-template-columns: 1fr auto; align-items: center; }
 .classic-toggle small { display: block; font-size: 12px; font-weight: 500; }
-.classic-toggle input { width: 22px; height: 22px; accent-color: #7aa637; }
+.classic-toggle input[type='checkbox'] { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; appearance: none; border: 3px solid #99551a; border-radius: 7px; background: linear-gradient(#fff5d7, #eacb91); box-shadow: inset 0 2px 3px #7d471744, 0 2px 3px #54291055; cursor: pointer; }
+.classic-toggle input[type='checkbox']:checked { border-color: #725010; background: linear-gradient(#89c94c, #3b8529); }
+.classic-toggle input[type='checkbox']:checked::before { content: '✓'; color: #fff9d6; font-size: 22px; font-weight: 900; line-height: 1; text-shadow: 0 1px 2px #17410e; }
+.classic-setting input:focus-visible, .classic-toggle input:focus-visible { outline: 3px solid #2f873a; outline-offset: 3px; }
 .classic-actions { display: grid; gap: 8px; margin-top: auto; }
+.classic-actions .menu-button { position: relative; justify-content: center; padding-inline: 55px; text-align: center; }
+.classic-actions .menu-button span { position: absolute; right: 28px; }
 .apple-balance { display: grid; justify-items: end; gap: 2px; color: #71401a; }
 .apple-balance span { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .apple-balance strong { font-size: clamp(24px, 2.4vw, 34px); line-height: 1; }
