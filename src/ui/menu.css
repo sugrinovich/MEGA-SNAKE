@@ -140,8 +140,8 @@ button { font: inherit; }
 .classic-toggle input[type='checkbox']:checked::before { content: '✓'; color: #fff9d6; font-size: 22px; font-weight: 900; line-height: 1; text-shadow: 0 1px 2px #17410e; }
 .classic-setting input:focus-visible, .classic-toggle input:focus-visible { outline: 3px solid #2f873a; outline-offset: 3px; }
 .classic-actions { display: grid; gap: 8px; margin-top: auto; }
-.classic-actions .menu-button { position: relative; justify-content: center; padding-inline: 55px; text-align: center; }
-.classic-actions .menu-button span { position: absolute; right: 28px; }
+.classic-actions .menu-button, .settings-menu .menu-button { position: relative; justify-content: center; padding-inline: 64px; text-align: center; }
+.classic-actions .menu-button span, .settings-menu .menu-button span { position: absolute; right: 48px; }
 .apple-balance { display: grid; justify-items: end; gap: 2px; color: #71401a; }
 .apple-balance span { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .apple-balance strong { font-size: clamp(24px, 2.4vw, 34px); line-height: 1; }
