@@ -8,6 +8,6 @@ export type ClassicOptions = {
 export const CLASSIC = {
   maxBeetles: 4,
   maxTraps: 9,
-  longSnakeLength: 18,
+  appleCount: 10,
   defaults: { beetles: 0, traps: 0, charge: false, slow: false },
 } as const;

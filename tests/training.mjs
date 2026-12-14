@@ -74,10 +74,16 @@ test('classic mode grows past campaign limit without hazards or campaign rewards
   assert.equal(scene.trapCells.length,0);assert.equal(scene.battle,null);
   assert.deepEqual(loadRun(),campaignSave);
   scene.startCheckpoint();
+  assert.equal(scene.classicApples.length,10);
+  assert.equal(new Set(scene.classicApples.map(c=>`${c.x},${c.y}`)).size,10);
+  scene.drawPieces();
+  assert.equal([scene.appleSprite,...scene.classicAppleSprites].filter(sprite=>sprite.setVisibleArgs[0]).length,10);
   scene.snake=Array.from({length:18},(_,index)=>({x:18-index,y:8}));
   scene.previousSnake=structuredClone(scene.snake);
-  scene.direction={x:1,y:0};scene.apple={x:19,y:8};scene.step();
+  scene.direction={x:1,y:0};scene.classicApples=[{x:19,y:8}];scene.step();
   assert.equal(scene.snake.length,19);assert.equal(scene.applesCollected,1);
+  assert.equal(scene.classicApples.length,10);
+  assert.ok(scene.classicApples.every(apple=>!scene.snake.some(segment=>segment.x===apple.x&&segment.y===apple.y)));
   assert.deepEqual(loadRun(),campaignSave);
   scene.snake=[{x:27,y:8},{x:26,y:8},{x:25,y:8}];scene.direction={x:1,y:0};scene.step();
   for(let i=0;i<8;i++)scene.update(0,210);
@@ -92,12 +98,15 @@ test('classic options add moving beetles, traps and selected abilities',()=>{
   assert.equal(scene.battle.state.patrols.length,2);
   assert.equal(scene.trapCells.length,3);
   scene.startCheckpoint();scene.activateSlow();assert.equal(scene.slow.remaining,10000);
+  assert.equal(scene.classicApples.length,10);
+  assert.ok(scene.classicApples.every(apple=>!scene.trapCells.some(trap=>Math.abs(apple.x-trap.x)+Math.abs(apple.y-trap.y)<=1)));
+  assert.ok(scene.classicApples.every(apple=>!scene.classicLayout.routes.some(route=>route.some(cell=>cell.x===apple.x&&cell.y===apple.y))));
   scene.snake=[{x:9,y:8},{x:8,y:8},{x:7,y:8}];scene.direction={x:1,y:0};
-  scene.apple={x:10,y:8};scene.charge=9;scene.step();
+  scene.classicApples=[{x:10,y:8}];scene.charge=9;scene.step();
   assert.equal(scene.charge,10);
   const beetle=scene.classicLayout.routes[0][0];
   scene.snake=[{x:beetle.x-1,y:beetle.y},{x:beetle.x-2,y:beetle.y}];scene.direction={x:1,y:0};
-  scene.apple={x:10,y:8};scene.step();
+  scene.step();
   assert.equal(scene.battle.state.patrols[0].dead,true);assert.equal(scene.charge,0);
   scene.restartRun();scene.create();
   assert.equal(scene.battle.state.patrols.length,2);assert.equal(scene.trapCells.length,3);
@@ -152,23 +161,20 @@ test('classic options persist and invalid stored values fall back to defaults',a
 
 test('classic trap stays off while the tail occupies its zone',async()=>{
   const {classicTrapPhases}=await import(moduleUrl(resolve('src/game/classicTrapPhases.ts')));
-  const trap={x:5,y:5},apple={x:9,y:9};
-  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:4,y:5}],apple)[0],'safe');
-  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:2,y:3}],apple)[0],'active');
+  const trap={x:5,y:5},direction={x:1,y:0};
+  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:4,y:5}],direction)[0],'safe');
+  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:2},{x:2,y:3}],direction)[0],'active');
 });
 
-test('classic trap cannot close the only apple passage for a long snake',async()=>{
+test('classic trap cannot remove the only safe next step at any snake length',async()=>{
   const {classicTrapPhases}=await import(moduleUrl(resolve('src/game/classicTrapPhases.ts')));
-  const snake=[{x:3,y:5},
-    ...[0,1,2,3,7,8,9,10,11,12,13,14,15].map(y=>({x:5,y})),
-    ...[1,2,3,4].map(y=>({x:1,y}))];
-  assert.equal(snake.length,18);
-  const trap={x:5,y:5};
-  assert.equal(classicTrapPhases(5000,[trap],snake,{x:7,y:5})[0],'safe');
-  assert.equal(classicTrapPhases(5000,[trap],snake,{x:2,y:5})[0],'active');
+  const snake=[{x:5,y:5},{x:4,y:5},{x:5,y:4},{x:5,y:6},{x:4,y:6}];
+  const trap={x:7,y:5},direction={x:1,y:0};
+  assert.equal(classicTrapPhases(5000,[trap],snake,direction)[0],'safe');
+  assert.equal(classicTrapPhases(5000,[trap],[snake[0],snake[1],snake[2],snake[4]],direction)[0],'active');
   storage.clear();
   const {scene}=game();scene.startClassic({beetles:0,traps:1,charge:false,slow:false});scene.create();
-  scene.classicLayout.traps=[trap];scene.snake=snake;scene.apple={x:7,y:5};scene.trapTime=5000;scene.classicPhaseDirty=true;
+  scene.classicLayout.traps=[trap];scene.snake=snake;scene.direction=direction;scene.trapTime=5000;scene.classicPhaseDirty=true;
   assert.equal(scene.trapPhaseAt(0),'safe');
 });
 

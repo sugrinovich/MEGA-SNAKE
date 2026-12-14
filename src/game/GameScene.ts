@@ -89,6 +89,7 @@ export class GameScene extends Phaser.Scene {
   private direction: Direction = DIRECTIONS.ArrowRight;
   private turnQueue: Direction[] = [];
   private apple: Cell | null = null;
+  private classicApples: Cell[] = [];
   private slow = new TimeSlow();
   private trapSkins = [...DEFAULT_TRAPS];
   private slowPassed = 0;
@@ -117,6 +118,7 @@ export class GameScene extends Phaser.Scene {
   private bodySprites: Phaser.GameObjects.Rope[] = [];
   private tailSprite!: Phaser.GameObjects.Rope;
   private appleSprite!: Phaser.GameObjects.Image;
+  private classicAppleSprites: Phaser.GameObjects.Image[] = [];
   private mob!: TrainingMob;
   private chargeGraphics!: Phaser.GameObjects.Graphics;
 
@@ -164,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     this.direction = DIRECTIONS.ArrowRight;
     this.turnQueue = [];
     this.apple = null;
+    this.classicApples = [];
     this.status = this.mode === 'classic' || this.level !== 1 || this.retryCheckpoint ? 'ready' : 'intro';
     this.retryCheckpoint = false;
     this.applesCollected = checkpointScore;
@@ -204,6 +207,8 @@ export class GameScene extends Phaser.Scene {
     this.bodySprites = [];
     this.tailSprite = this.add.rope(0, 0, 'snake-body', 'open-ends').setDepth(2);
     this.appleSprite = this.add.image(0, 0, 'apple').setDepth(3);
+    this.classicAppleSprites = this.mode === 'classic'
+      ? Array.from({ length: CLASSIC.appleCount - 1 }, () => this.add.image(0, 0, 'apple').setDepth(3).setVisible(false)) : [];
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
@@ -282,12 +287,12 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.battle) {
       this.battle.update(delta,
-        cell => this.snake.slice(1).some(part => sameCell(part,cell)) || (!!this.apple && sameCell(cell,this.apple)) || this.trapCells.some(trap => inTrapRange(cell,trap)),
+        cell => this.snake.slice(1).some(part => sameCell(part,cell)) || this.hasApple(cell) || this.trapCells.some(trap => inTrapRange(cell,trap)),
         (cell,index) => {
           if (!sameCell(cell,this.snake[0])) return false;
           this.hitBattleMob(index);
           return true;
-        }, cell => this.snake.some(part=>sameCell(part,cell)) || (!!this.apple && sameCell(this.apple,cell)));
+        }, cell => this.snake.some(part=>sameCell(part,cell)) || this.hasApple(cell));
       if (this.status !== 'playing') { this.drawPieces(); return; }
     }
     this.animationTime += Math.min(delta, this.stepMs);
@@ -332,6 +337,7 @@ export class GameScene extends Phaser.Scene {
 
   private step(): void {
     this.direction = this.turnQueue.shift() ?? this.direction;
+    this.classicPhaseDirty = true;
 
     const head = this.snake[0];
     const next = { x: head.x + this.direction.x, y: head.y + this.direction.y };
@@ -340,7 +346,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const ateApple = this.apple !== null && sameCell(next, this.apple);
+    const ateApple = this.hasApple(next);
     const grows = ateApple && (this.mode === 'classic' || this.snake.length < SNAKE_SETTINGS.maxLength);
     const occupied = grows ? this.snake : this.snake.slice(0, -1);
     if (occupied.some((segment) => sameCell(segment, next))) {
@@ -368,7 +374,8 @@ export class GameScene extends Phaser.Scene {
       this.applesCollected += 1;
       this.charge = this.mode === 'classic' ? this.classicOptions.charge ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : 0
         : this.level === 2 ? Math.min(SNAKE_SETTINGS.applesToCharge, this.charge + 1) : this.stage === 2 ? this.applesCollected : 0;
-      this.apple = null;
+      if (this.mode === 'classic') this.classicApples = this.classicApples.filter(cell => !sameCell(cell, next));
+      else this.apple = null;
       this.callbacks.onChargeChange(this.charge);
     } else {
       this.snake.pop();
@@ -496,10 +503,15 @@ export class GameScene extends Phaser.Scene {
       : this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
+  private hasApple(cell: Cell): boolean {
+    return this.mode === 'classic' ? this.classicApples.some(apple => sameCell(apple, cell))
+      : this.apple !== null && sameCell(this.apple, cell);
+  }
+
   private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
     if (this.mode === 'classic') {
       if (this.classicPhaseDirty || this.classicPhaseTime !== this.trapTime) {
-        this.classicPhases = classicTrapPhases(this.trapTime, this.trapCells, this.snake, this.apple);
+        this.classicPhases = classicTrapPhases(this.trapTime, this.trapCells, this.snake, this.direction);
         this.classicPhaseTime = this.trapTime;
         this.classicPhaseDirty = false;
       }
@@ -552,10 +564,11 @@ export class GameScene extends Phaser.Scene {
 
   private spawnApple(): void {
     if (this.stage >= 3) return;
+    if (this.mode === 'classic') { this.fillClassicApples(); return; }
     const occupied = new Set(this.snake.map(({ x, y }) => `${x},${y}`));
     if (this.stage === 2) occupied.add(`${this.mob.cell.x},${this.mob.cell.y}`);
     this.battle?.liveCells().forEach(cell => occupied.add(`${cell.x},${cell.y}`));
-    const patrolCells = new Set((this.mode === 'classic' ? this.classicLayout.routes : this.level === 2 ? BATTLE.routes : []).flat().map(cell=>`${cell.x},${cell.y}`));
+    const patrolCells = new Set((this.level === 2 ? BATTLE.routes : []).flat().map(cell=>`${cell.x},${cell.y}`));
     const reachable: Cell[] = [];
     const risky: Cell[] = [];
     const distances = new Map<string,number>([[`${this.snake[0].x},${this.snake[0].y}`,0]]);
@@ -572,18 +585,44 @@ export class GameScene extends Phaser.Scene {
         const distance = (distances.get(`${cell.x},${cell.y}`) ?? 0) + 1;
         distances.set(key,distance);
         if (!patrolCells.has(key) && !this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
-        else if (this.mode === 'campaign' && this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
-        if (this.mode !== 'campaign' || this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
+        else if (this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
+        if (this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
       }
     }
 
-    const candidates = this.mode === 'campaign' && this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
+    const candidates = this.level === 3 && (this.applesCollected + 1) % GAUNTLET.riskyAppleEvery === 0 && risky.length ? risky : reachable;
     if (candidates.length > 0) {
       this.apple = candidates[Phaser.Math.Between(0, candidates.length - 1)];
       this.classicPhaseDirty = true;
-    } else if (this.mode === 'classic') {
-      this.finish('won', 'Нет доступных клеток для яблок');
     }
+  }
+
+  private fillClassicApples(): void {
+    if (this.classicApples.length >= CLASSIC.appleCount) return;
+    const blocked = new Set(this.snake.map(cell => `${cell.x},${cell.y}`));
+    this.classicLayout.routes.flat().forEach(cell => blocked.add(`${cell.x},${cell.y}`));
+    this.trapCells.forEach(trap => {
+      for (const direction of [{ x: 0, y: 0 }, ...CARDINAL_DIRECTIONS])
+        blocked.add(`${trap.x + direction.x},${trap.y + direction.y}`);
+    });
+    const existing = new Set(this.classicApples.map(cell => `${cell.x},${cell.y}`));
+    const visited = new Set(this.snake.slice(1).map(cell => `${cell.x},${cell.y}`));
+    const queue = [this.snake[0]];
+    visited.add(`${queue[0].x},${queue[0].y}`);
+    const candidates: Cell[] = [];
+    for (let i = 0; i < queue.length; i++) for (const direction of CARDINAL_DIRECTIONS) {
+      const next = { x: queue[i].x + direction.x, y: queue[i].y + direction.y };
+      const key = `${next.x},${next.y}`;
+      if (!this.isInsideBoard(next) || visited.has(key) || blocked.has(key)) continue;
+      visited.add(key);
+      queue.push(next);
+      if (!existing.has(key)) candidates.push(next);
+    }
+    while (this.classicApples.length < CLASSIC.appleCount && candidates.length > 0) {
+      const index = Phaser.Math.Between(0, candidates.length - 1);
+      this.classicApples.push(candidates.splice(index, 1)[0]);
+    }
+    if (this.classicApples.length === 0) this.finish('won', 'Нет доступных клеток для яблок');
   }
 
   private safeRiskApple(cell: Cell, distance: number, occupied: Set<string>): boolean {
@@ -632,6 +671,7 @@ export class GameScene extends Phaser.Scene {
   private updateSpriteSizes(): void {
     this.headSprite.setDisplaySize(this.layout.cellSize * 1.45, this.layout.cellSize * 1.45);
     this.appleSprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2);
+    this.classicAppleSprites.forEach(sprite => sprite.setDisplaySize(this.layout.cellSize * 1.2, this.layout.cellSize * 1.2));
   }
 
   private drawBoard(): void {
@@ -777,13 +817,16 @@ export class GameScene extends Phaser.Scene {
     const turn = Math.atan2(Math.sin(targetAngle - previousAngle), Math.cos(targetAngle - previousAngle));
     this.headSprite.setRotation(previousAngle + turn * progress);
 
-    this.appleSprite.setVisible(this.apple !== null);
-    if (this.apple) {
-      const x = boardX + (this.apple.x + 0.5) * cellSize;
-      const y = boardY + (this.apple.y + 0.5) * cellSize;
+    const apples = this.mode === 'classic' ? this.classicApples : this.apple ? [this.apple] : [];
+    [this.appleSprite, ...this.classicAppleSprites].forEach((sprite, index) => {
+      const apple = apples[index];
+      sprite.setVisible(apple !== undefined);
+      if (!apple) return;
+      const x = boardX + (apple.x + 0.5) * cellSize;
+      const y = boardY + (apple.y + 0.5) * cellSize;
       this.drawGlow(x, y, cellSize * 1.35, 0xffb366, Math.PI * 0.7);
-      this.appleSprite.setPosition(x, y);
-    }
+      sprite.setPosition(x, y);
+    });
   }
 
   private drawGlow(x: number, y: number, radius: number, color: number, phase: number): void {
@@ -824,6 +867,7 @@ export class GameScene extends Phaser.Scene {
     this.tailSprite.setColors(snakeTint);
     this.bodySprites.forEach(sprite => sprite.setColors(snakeTint));
     this.appleSprite.setTint(appleTint);
+    this.classicAppleSprites.forEach(sprite => sprite.setTint(appleTint));
   }
 
   getLevel(): LevelId { return this.level; }
