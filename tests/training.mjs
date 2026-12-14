@@ -178,6 +178,16 @@ test('classic trap cannot remove the only safe next step at any snake length',as
   assert.equal(scene.trapPhaseAt(0),'safe');
 });
 
+test('classic trap stays off when it would cut off a distant part of the field',async()=>{
+  const {classicTrapPhases}=await import(moduleUrl(resolve('src/game/classicTrapPhases.ts')));
+  const snake=[{x:2,y:5},
+    ...[0,1,2,3,7,8,9,10,11,12,13,14,15].map(y=>({x:5,y})),
+    {x:1,y:1}];
+  const trap={x:5,y:5};
+  assert.equal(classicTrapPhases(5000,[trap],snake,{x:1,y:0})[0],'safe');
+  assert.equal(classicTrapPhases(5000,[trap],[{x:2,y:5},{x:1,y:5}],{x:1,y:0})[0],'active');
+});
+
 test('campaign attempt can resume after playing classic mode',()=>{
   storage.clear();
   const {scene}=game();
