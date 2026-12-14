@@ -14,6 +14,7 @@ const scene = new GameScene({
   onResult: (result) => menu?.showResult(result),
   onTutorialChange: (stage) => menu?.setTutorial(stage),
   onTrainingChange: (stage, dodges) => menu?.setTraining(stage, dodges),
+  onClassicScore: (apples) => menu?.setClassicScore(apples),
 });
 createGame('game', scene);
 menu = createMenu(scene);

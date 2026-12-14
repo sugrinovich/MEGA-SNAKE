@@ -16,16 +16,11 @@
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  overscroll-behavior-x: contain;
   border: 4px solid #92501b;
   border-radius: 24px;
   box-shadow: 0 0 0 2px #e6b554, 0 8px 20px #291d1380;
-  scrollbar-width: thin;
-  scrollbar-color: #dcb361 #355126;
 }
 .map-viewport:focus-visible { outline: 3px solid #ffe9ac; outline-offset: 3px; }
 .map-page {
@@ -39,8 +34,6 @@
 .map-page::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background: #6d9c38 url('./assets/jungle-map.png') center / 100% 100% no-repeat;
-}
-.map-page:nth-child(even)::before { transform: scaleX(-1);
 }
 .level-node {
   position: absolute;
@@ -62,8 +55,6 @@
 .level-node.is-open:hover, .level-node.is-open:focus-visible { outline: none; filter: brightness(1.12) drop-shadow(0 0 8px #fff8a0); }
 .level-node.is-closed { filter: grayscale(.9) brightness(.85) drop-shadow(0 4px 3px #19380a80); cursor: not-allowed; }
 .level-node-label { position: absolute; top: calc(100% + 36px); left: 50%; transform: translateX(-50%); color: #fff6db; font-size: clamp(10px, 1.3vw, 16px); font-weight: 800; text-shadow: 0 2px 3px #102b06, 1px 0 3px #102b06; white-space: nowrap; }
-.map-navigation { display: flex; justify-content: center; align-items: center; gap: 24px; color: #fff1cb; font-weight: 800; }
-.map-navigation .menu-button { width: 92px; min-height: 54px; justify-content: center; font-size: 24px; }
 @media (max-width: 600px) {
   .map-menu { padding: 10px; gap: 12px; }
   .map-header { grid-template-columns: 100px 1fr; gap: 10px; }
@@ -71,9 +62,6 @@
   .map-header h2 { font-size: 20px; }
   .map-range { grid-column: 1 / -1; justify-self: center; font-size: 12px; }
   .map-viewport { border-radius: 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .map-viewport { scroll-behavior: auto; }
 }
 
 .level-stars { position: absolute; top: 90%; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; font-size: clamp(16px, 2.5vw, 28px); color: #40513a; text-shadow: 0 1px 2px #122508; }

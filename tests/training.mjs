@@ -65,6 +65,38 @@ function almostCharged(scene) {
   scene.apple={x:20,y:8};
 }
 
+test('classic mode grows past campaign limit without hazards or campaign rewards',()=>{
+  storage.clear();
+  const {scene,results}=game();
+  const campaignSave=loadRun();
+  scene.startClassic();scene.create();
+  assert.equal(scene.getMode(),'classic');assert.equal(scene.status,'ready');
+  assert.equal(scene.trapCells.length,0);assert.equal(scene.battle,null);
+  assert.deepEqual(loadRun(),campaignSave);
+  scene.startCheckpoint();
+  scene.snake=Array.from({length:18},(_,index)=>({x:18-index,y:8}));
+  scene.previousSnake=structuredClone(scene.snake);
+  scene.direction={x:1,y:0};scene.apple={x:19,y:8};scene.step();
+  assert.equal(scene.snake.length,19);assert.equal(scene.applesCollected,1);
+  assert.deepEqual(loadRun(),campaignSave);
+  scene.snake=[{x:27,y:8},{x:26,y:8},{x:25,y:8}];scene.direction={x:1,y:0};scene.step();
+  for(let i=0;i<8;i++)scene.update(0,210);
+  assert.equal(results.length,1);assert.equal(results[0].mode,'classic');assert.equal(results[0].reward,0);
+  scene.restartRun();scene.create();assert.equal(scene.snake.length,3);assert.equal(scene.applesCollected,0);
+});
+
+test('campaign attempt can resume after playing classic mode',()=>{
+  storage.clear();
+  const {scene}=game();
+  scene.startLevel(2);scene.create();
+  const saved=loadRun();assert.equal(saved.level,2);
+  scene.startClassic();scene.create();assert.equal(scene.getMode(),'classic');
+  assert.equal(scene.canContinue(),true);
+  assert.equal(scene.resumeCampaign(2),true);scene.create();
+  assert.equal(scene.getMode(),'campaign');assert.equal(scene.getLevel(),2);
+  assert.equal(scene.status,'ready');assert.equal(scene.battle !== null,true);
+});
+
 test('intro blocks movement, apples unlock stage 2 with length, beetle unlocks stage 3',()=>{
   storage.clear();
   const {scene,results}=game();

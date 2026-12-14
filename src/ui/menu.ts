@@ -33,6 +33,7 @@ export type MenuController = {
   showResult: (result: GameResult) => void;
   setTutorial: (stage: TrainingStage | null) => void;
   setTraining: (stage: TrainingStage, dodges: number) => void;
+  setClassicScore: (apples: number) => void;
 };
 
 export function createMenu(scene: GameScene): MenuController {
@@ -152,7 +153,9 @@ export function createMenu(scene: GameScene): MenuController {
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
   continueButton.addEventListener('click', () => openLobby('continue'));
   function beginLevel(level: LevelId): void {
-    if (level !== scene.getLevel()) {
+    if (scene.getMode() === 'classic' && lobbyMode === 'continue' && scene.resumeCampaign(level)) {
+      rewardGranted = false;
+    } else if (scene.getMode() === 'classic' || level !== scene.getLevel()) {
       rewardGranted = false;
       profile.hasStartedGame = true; persist();
       scene.startLevel(level);
@@ -170,6 +173,13 @@ export function createMenu(scene: GameScene): MenuController {
     screen = 'map';
     render();
     levelMap.open();
+  });
+  element<HTMLButtonElement>('classic-game').addEventListener('click', () => {
+    rewardGranted = false;
+    scene.startClassic();
+    screen = 'game';
+    render();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   element<HTMLButtonElement>('map-back').addEventListener('click', () => {
     screen = 'lobby';
@@ -204,9 +214,9 @@ export function createMenu(scene: GameScene): MenuController {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   element<HTMLButtonElement>('result-main').addEventListener('click', () => {
-    screen = 'map';
+    screen = scene.getMode() === 'classic' ? 'lobby' : 'map';
     render();
-    levelMap.open();
+    if (screen === 'map') levelMap.open();
   });
   function resume(): void {
     if (screen !== 'pause') return;
@@ -255,6 +265,12 @@ export function createMenu(scene: GameScene): MenuController {
   render();
   return {
     isPlaying: () => screen === 'game',
+    setClassicScore: (apples) => {
+      slowButton.hidden = true;
+      element<HTMLElement>('charge-panel').hidden = true;
+      element<HTMLElement>('training-stage-label').textContent = 'ОБЫЧНЫЙ РЕЖИМ';
+      trainingGoal.textContent = `Яблоки ${apples}`;
+    },
     setLevel: (level, defeated, apples) => {
       currentLevel = level;
       if (level === 3) {
@@ -310,9 +326,21 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      readyHint.textContent = scene.getMode() === 'classic' ? 'Собирай яблоки и расти. Избегай стен и собственного хвоста. Нажми любую клавишу для старта.' : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
-    showResult: ({ won, reason, apples, level = 1, reward = apples }) => {
+    showResult: ({ won, reason, apples, level = 1, reward = apples, mode = 'campaign' }) => {
+      if (mode === 'classic') {
+        resultTitle.textContent = won ? 'Поле заполнено!' : 'Попытка окончена';
+        resultStars.hidden = true;
+        resultReason.textContent = reason;
+        resultScore.textContent = String(apples);
+        element<HTMLElement>('result-level-label').textContent = 'ОБЫЧНЫЙ РЕЖИМ · РЕЗУЛЬТАТ';
+        element<HTMLButtonElement>('result-main').textContent = 'В меню ←';
+        screen = 'result'; render();
+        element<HTMLButtonElement>('result-main').focus({ preventScroll: true });
+        return;
+      }
+      element<HTMLButtonElement>('result-main').textContent = 'На карту ←';
       if (won && !rewardGranted) { profile.apples += reward; profile.levelStars[level - 1] = 3; profile.stars = profile.levelStars[0]; rewardGranted = true; persist(); }
       resultTitle.textContent = won ? 'Раунд пройден!' : 'Попытка окончена';
       resultStars.hidden = !won;
