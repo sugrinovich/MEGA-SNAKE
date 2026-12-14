@@ -470,7 +470,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private trapPhaseAt(index: number): ReturnType<typeof trapPhase> {
-    return this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,index);
+    return this.level === 1 && this.stage === 4 ? 'active' : trapPhase(this.trapTime,this.level === 3 ? index % 2 : index);
   }
 
   private trapDanger(cell: Cell): boolean {
@@ -557,7 +557,7 @@ export class GameScene extends Phaser.Scene {
         && !this.trapCells.some(trap=>inTrapRange(next,trap));
     });
     return exit && this.trapCells.every((trap,index)=>!inTrapRange(cell,trap)
-      || trapSafeRemaining(this.trapTime,index) >= (distance+1)*this.stepMs+GAUNTLET.escapeMarginMs);
+      || trapSafeRemaining(this.trapTime,index % 2) >= (distance+1)*this.stepMs+GAUNTLET.escapeMarginMs);
   }
 
   private updateLayout(): void {

@@ -657,21 +657,20 @@ test('saved wave state rejects prematurely active enemies and invalid emergence 
 });
 
 
-test('level two has no traps; level three has six traps, three separate pairs, no beetles and saved progress',async()=>{
+test('level two has no traps; level three has twelve traps and saved progress',async()=>{
   const battle=battleGame().scene;assert.equal(battle.courseTraps.length,0);assert.deepEqual(battle.trapCells,[]);
   battle.trapTime=5000;assert.equal(battle.trapDanger({x:12,y:4}),false);
-  const {scene}=gauntletGame();assert.equal(scene.battle,null);assert.equal(scene.courseTraps.length,6);
+  const {scene}=gauntletGame();assert.equal(scene.battle,null);assert.equal(scene.courseTraps.length,12);
   assert.equal(scene.mob.sprite.setVisibleArgs[0],false);
   const cells=scene.trapCells;
-  const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<=2;
-  assert.ok(near(cells[0],cells[1]));assert.ok(near(cells[2],cells[3]));
-  assert.ok(near(cells[4],cells[5]));
-  for(const a of [0,1])for(const b of [2,3,4,5])assert.ok(!near(cells[a],cells[b]));
+  assert.deepEqual(cells.slice(9),[{x:3,y:11},{x:15,y:7},{x:23,y:14}]);
+  scene.trapTime=5000;assert.equal(cells.filter((_,index)=>scene.trapPhaseAt(index)==='active').length,6);
+  scene.trapTime=8250;assert.equal(cells.filter((_,index)=>scene.trapPhaseAt(index)==='active').length,6);
   scene.apple={x:10,y:8};scene.step();assert.equal(scene.applesCollected,1);assert.equal(scene.charge,0);
   scene.activateSlow();scene.update(0,100);scene.pauseRun();
   const saved=loadRun();assert.equal(saved.level,3);assert.equal(saved.score,1);
   const restored=game().scene;restored.resumeRun();assert.equal(restored.getLevel(),3);assert.equal(restored.applesCollected,1);
-  assert.equal(restored.slow.remaining,9900);assert.equal(restored.courseTraps.length,6);
+  assert.equal(restored.slow.remaining,9900);assert.equal(restored.courseTraps.length,12);
 });
 
 test('third level wins only on twenty-five apples and awards thirty once after its result delay',()=>{
