@@ -7,53 +7,66 @@ export type Shower = { elapsed: number; targets: Cell[] };
 export const impactEnd = METEORS.warningMs + METEORS.impactMs;
 export const cycleMs = impactEnd + METEORS.restMs;
 
-export function startShower(head: Cell, direction: Cell): Shower {
-  const { columns, rows, stepMs } = SNAKE_SETTINGS;
-  const ahead = Math.floor(METEORS.warningMs / stepMs);
-  const clamp = (n: number, size: number) => Math.max(METEORS.radius, Math.min(size - 1 - METEORS.radius, n));
-  const aimed = {
-    x: clamp(head.x + direction.x * ahead, columns),
-    y: clamp(head.y + direction.y * ahead, rows),
-  };
-  const random = (size: number) => METEORS.radius + Math.floor(Math.random() * (size - 2 * METEORS.radius));
-  const other = { x: random(columns), y: random(rows) };
-  if (Math.abs(other.x - aimed.x) <= 2 * METEORS.radius) {
-    other.x = aimed.x < columns / 2 ? columns - 1 - METEORS.radius : METEORS.radius;
+export function startShower(snake: readonly Cell[]): Shower {
+  const { columns, rows } = SNAKE_SETTINGS;
+  const occupied = new Set(snake.map(cell => cell.y * columns + cell.x));
+  const available = Array.from({ length: columns }, (_, x) => x);
+  const targets: Cell[] = [];
+  // One flight path per column keeps the falling sprites apart.
+  while (targets.length < METEORS.count && available.length) {
+    const [x] = available.splice(Math.floor(Math.random() * available.length), 1);
+    const free = [];
+    for (let y = 0; y < rows; y++) {
+      if (!occupied.has(y * columns + x)) free.push(y);
+    }
+    if (free.length) targets.push({ x, y: free[Math.floor(Math.random() * free.length)] });
   }
-  return { elapsed: 0, targets: [aimed, other] };
+  return { elapsed: 0, targets };
 }
 
-export function meteorHit(shower: Shower, head: Cell): boolean {
+export function meteorHit(shower: Shower, cells: readonly Cell[]): boolean {
   return shower.elapsed >= METEORS.warningMs && shower.elapsed < impactEnd &&
-    shower.targets.some(t => Math.max(Math.abs(head.x - t.x), Math.abs(head.y - t.y)) <= METEORS.radius);
+    cells.some(cell => shower.targets.some(t => t.x === cell.x && t.y === cell.y));
 }
 
-export function drawShower(g: Phaser.GameObjects.Graphics, shower: Shower, layout: Cell & { cellSize: number }): void {
-  if (shower.elapsed >= impactEnd) return;
+export function drawShower(g: Phaser.GameObjects.Graphics, sprites: Phaser.GameObjects.Image[],
+  shower: Shower | undefined, layout: Cell & { cellSize: number }): void {
   const s = layout.cellSize;
-  const width = (2 * METEORS.radius + 1) * s;
-  const progress = shower.elapsed / METEORS.warningMs;
-  for (const target of shower.targets) {
+  sprites.forEach((sprite, i) => {
+    const target = shower?.targets[i];
+    if (!shower || !target || shower.elapsed >= impactEnd) {
+      sprite.setVisible(false);
+      return;
+    }
     const x = layout.x + (target.x + .5) * s;
     const y = layout.y + (target.y + .5) * s;
-    const left = x - width / 2, top = y - width / 2;
+    const progress = shower.elapsed / METEORS.warningMs;
+    const left = x - s / 2, top = y - s / 2;
     if (progress >= 1) {
+      sprite.setVisible(false);
       const burst = (shower.elapsed - METEORS.warningMs) / METEORS.impactMs;
-      g.fillStyle(0xff3215, .65).fillRect(left, top, width, width)
-        .lineStyle(s * .09, 0xffef99).strokeRect(left, top, width, width)
-        .fillStyle(0xffda58, 1 - burst).fillCircle(x, y, width * burst / 2);
-      continue;
+      g.fillStyle(0xdc2010, .85).fillRect(left, top, s, s)
+        .lineStyle(s * .06, 0xffb438).strokeRect(left, top, s, s)
+        .fillStyle(0xffef99, 1 - burst).fillCircle(x, y, s * .48);
+      for (let j = 0; j < 6; j++) {
+        const angle = j * Math.PI / 3 + i;
+        const r = s * (.18 + .62 * burst);
+        g.fillStyle(0xffec87, 1 - burst).fillCircle(x + r*Math.cos(angle), y + r*Math.sin(angle), s*.07);
+      }
+      return;
     }
-    g.fillStyle(0xff6412, .22).fillRect(left, top, width, width)
-      .lineStyle(s * .07, 0xffb224).strokeRect(left, top, width, width)
-      .strokeCircle(x, y, s * (1.25 - progress))
-      .lineStyle(s * .08, 0xffed92).lineBetween(x-s*.25,y,x+s*.25,y).lineBetween(x,y-s*.25,x,y+s*.25);
+    // The ring closes as the rock approaches. Only the marked tile can burn.
+    g.fillStyle(0x601204, .55).fillRect(left, top, s, s)
+      .lineStyle(s * .06, 0xffbf38).strokeRect(left, top, s, s)
+      .lineStyle(s * .07, 0xffef9b).strokeCircle(x, y, s * (.42 - .34 * progress))
+      .fillStyle(0xff9521).fillCircle(x, y, s * .08);
     const startY = layout.y + s * .5;
     const h = startY + (y - startY) * progress * progress;
-    g.fillStyle(0xff5115, .8).fillTriangle(x-s*.46,h,x+s*.46,h,x,h-s*2)
-      .fillStyle(0xffda41).fillCircle(x,h,s*.5)
-      .fillStyle(0x54242a).fillCircle(x,h,s*.41)
-      .fillStyle(0xffefba).fillCircle(x-s*.16,h-s*.1,s*.08).fillCircle(x+s*.16,h-s*.1,s*.08)
-      .fillStyle(0x160f20).fillEllipse(x,h+s*.16,s*.23,s*.32);
-  }
+    const size = s * (.65 + .35 * progress);
+    const trail = Math.min(h - layout.y, size * (1 + progress));
+    g.fillStyle(0xff5709, .42).fillTriangle(x-size*.4,h,x+size*.4,h,x,h-trail)
+      .fillStyle(0xffad22, .18).fillCircle(x,h,size*.56);
+    sprite.setVisible(true).setPosition(x,h).setDisplaySize(size,size)
+      .setAngle(12 * Math.sin(i + progress * 8));
+  });
 }

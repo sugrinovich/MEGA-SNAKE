@@ -986,34 +986,49 @@ function meteorGame() {
   return run;
 }
 
-test('meteor warning tracks the initial course, freezes on pause and survives reload', () => {
-  const {scene} = meteorGame();
-  scene.update(0, 10);
-  const target = scene.shower.targets[0];
-  assert.equal(target.x, scene.snake[0].x + 7);
-  scene.pauseRun();
-  scene.update(0, 100);
-  assert.equal(scene.shower.elapsed, 0);
-  const restored = game().scene;
-  assert.deepEqual(restored.shower, scene.shower);
-  restored.resumeRun();
-  for (let i = 0; i < 15; i++) restored.update(0, 100);
-  assert.equal(restored.status, 'dying');
-  assert.match(restored.deathReason, /метеорита/);
+test('meteor waves select 18 distinct free cells and skip a full column', async () => {
+  const {startShower} = await import(moduleUrl(resolve('src/game/meteors.ts')));
+  const snake = Array.from({length:16}, (_,y)=>({x:0,y}));
+  snake.push({x:1,y:15},{x:2,y:15});
+  for (let i=0;i<50;i++) {
+    const {targets} = startShower(snake);
+    assert.equal(targets.length,18);
+    assert.equal(new Set(targets.map(t=>t.x)).size,18);
+    assert.ok(targets.every(t=>!snake.some(c=>t.x===c.x && t.y===c.y)));
+  }
 });
 
-test('a turn dodges a meteor and a still burning square kills on entry', () => {
+test('meteor targets freeze on pause and survive reload', () => {
   const {scene} = meteorGame();
-  scene.update(0, 10);
-  scene.shower.targets[1] = {x:1,y:1};
-  scene.turnQueue.push({x:0,y:-1});
-  for (let i = 0; i < 15; i++) scene.update(0, 100);
-  assert.equal(scene.status, 'playing');
-  scene.direction = {x:1,y:0};
-  scene.shower.targets[0] = {x:scene.snake[0].x+2,y:scene.snake[0].y};
+  scene.update(0,10);
+  scene.update(0,100);
+  scene.pauseRun();
+  scene.update(0,100);
+  assert.equal(scene.shower.elapsed,100);
+  const restored = game().scene;
+  assert.deepEqual(restored.shower,scene.shower);
+  restored.resumeRun();
+  restored.update(0,100);
+  assert.equal(restored.shower.elapsed,200);
+});
+
+test('an impact hits the head, body or tail but never a neighbouring cell', () => {
+  for (const segment of [0,1,2]) {
+    const {scene} = meteorGame();
+    scene.shower = {elapsed:1490, targets:[scene.snake[segment]]};
+    scene.update(0,5);
+    assert.equal(scene.status,'playing');
+    scene.update(0,5);
+    assert.equal(scene.status,'dying');
+    assert.match(scene.deathReason,/метеорита/);
+  }
+  const {scene} = meteorGame();
+  const {x,y} = scene.snake[0];
+  scene.shower = {elapsed:1490, targets:[{x:x+1,y}]};
+  scene.update(0,10);
+  assert.equal(scene.status,'playing');
   scene.step();
-  assert.equal(scene.status, 'dying');
-  assert.match(scene.deathReason, /метеорита/);
+  assert.equal(scene.status,'dying');
 });
 
 test('fourth level saves past ten apples and wins at twenty', () => {

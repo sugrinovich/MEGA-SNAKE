@@ -71,7 +71,7 @@ function isSavedRun(value: unknown): value is SavedRun {
   if (run.level !== undefined && run.level !== 1 && run.level !== 2 && run.level !== 3 && run.level !== 4) return false;
   if (run.shower !== undefined && (run.level !== 4 || !run.shower || !Number.isFinite(run.shower.elapsed)
     || run.shower.elapsed < 0 || run.shower.elapsed >= cycleMs || !Array.isArray(run.shower.targets)
-    || run.shower.targets.length !== 2 || !run.shower.targets.every(isCell))) return false;
+    || (run.shower.targets.length !== METEORS.count && run.shower.targets.length !== 2) || !run.shower.targets.every(isCell))) return false;
   if (run.level === 3 || run.level === 4) {
     const columns = run.level === 4 ? SNAKE_SETTINGS.columns : GAUNTLET.columns;
     if (run.stage !== 1 || run.battle || run.mob || run.charge !== 0 || run.dodges || run.slowPassed || run.finishSurvivalTime

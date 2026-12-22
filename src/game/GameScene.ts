@@ -1,3 +1,4 @@
+import meteorUrl from './meteor.png';
 import Phaser from 'phaser';
 import { METEORS } from '../settings/meteors';
 import { cycleMs, drawShower, meteorHit, startShower, type Shower } from './meteors';
@@ -88,6 +89,7 @@ export class GameScene extends Phaser.Scene {
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
+  private meteorSprites: Phaser.GameObjects.Image[] = [];
   private shower?: Shower;
   private trapTime = 0;
   private savedRun = loadRun();
@@ -144,6 +146,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    if (this.level === 4 && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
     if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
@@ -236,6 +239,9 @@ export class GameScene extends Phaser.Scene {
     this.classicAppleSprites = this.mode === 'classic'
       ? Array.from({ length: CLASSIC.appleCount - 1 }, () => this.add.image(0, 0, 'apple').setDepth(3).setVisible(false)) : [];
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
+    this.meteorSprites = this.level === 4
+      ? Array.from({ length: METEORS.count }, () => this.add.image(0, 0, 'meteor').setDepth(1).setVisible(false))
+      : [];
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
     this.battle = this.mode === 'classic' && this.classicOptions.beetles > 0
@@ -306,11 +312,11 @@ export class GameScene extends Phaser.Scene {
     if (this.level === 4) {
       if (this.shower) this.shower.elapsed += delta;
       if (!this.shower || this.shower.elapsed >= cycleMs) {
-        this.shower = startShower(this.snake[0], this.direction);
+        this.shower = startShower(this.snake);
         playSound('meteor');
       }
-      if (meteorHit(this.shower, this.snake[0])) {
-        this.beginDeath('Голову задел осколок метеорита');
+      if (meteorHit(this.shower, this.snake)) {
+        this.beginDeath('Змейку задел осколок метеорита');
         return;
       }
     }
@@ -393,8 +399,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.shower && meteorHit(this.shower, next)) {
-      this.beginDeath('Голову задел осколок метеорита');
+    if (this.shower && meteorHit(this.shower, [next])) {
+      this.beginDeath('Змейку задел осколок метеорита');
       return;
     }
     if (this.trapDanger(next)) {
@@ -780,7 +786,9 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
-    if (this.shower && this.status !== 'celebrating') drawShower(this.chargeGraphics, this.shower, this.layout);
+    if (this.level === 4) {
+      drawShower(this.chargeGraphics, this.meteorSprites, this.status === 'celebrating' ? undefined : this.shower, this.layout);
+    }
     this.battle?.draw(this.glowTime,this.layout);
     if (this.mode === 'campaign' && this.level === 1 && this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);

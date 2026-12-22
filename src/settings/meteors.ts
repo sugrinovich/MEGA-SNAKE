@@ -3,6 +3,6 @@ export const METEORS = {
   warningMs: 1500,
   impactMs: 420,
   restMs: 750,
-  radius: 1,
+  count: 18,
   victoryDelayMs: 1800,
 } as const;
