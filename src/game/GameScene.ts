@@ -1,3 +1,5 @@
+import effectsUrl from './effects.png';
+import { EFFECT } from './effects';
 import meteorUrl from './meteor.png';
 import Phaser from 'phaser';
 import { METEORS } from '../settings/meteors';
@@ -89,7 +91,7 @@ export class GameScene extends Phaser.Scene {
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
-  private meteorSprites: Phaser.GameObjects.Image[] = [];
+  private meteorSprites: { rock: Phaser.GameObjects.Image; mark: Phaser.GameObjects.Image }[] = [];
   private shower?: Shower;
   private trapTime = 0;
   private savedRun = loadRun();
@@ -146,6 +148,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    if (!this.textures.exists('effects')) {
+      this.load.spritesheet('effects', effectsUrl, { frameWidth: EFFECT.size, frameHeight: EFFECT.size });
+    }
     if (this.level === 4 && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
     if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
@@ -240,7 +245,10 @@ export class GameScene extends Phaser.Scene {
       ? Array.from({ length: CLASSIC.appleCount - 1 }, () => this.add.image(0, 0, 'apple').setDepth(3).setVisible(false)) : [];
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
     this.meteorSprites = this.level === 4
-      ? Array.from({ length: METEORS.count }, () => this.add.image(0, 0, 'meteor').setDepth(1).setVisible(false))
+      ? Array.from({ length: METEORS.count }, () => ({
+          rock: this.add.image(0, 0, 'meteor').setDepth(1).setVisible(false),
+          mark: this.add.image(0, 0, 'effects', EFFECT.target).setDepth(.5).setVisible(false),
+        }))
       : [];
     this.chargeGraphics = this.add.graphics().setDepth(5);
     this.mob = new TrainingMob(this, savedMob ?? this.findMobCell());
@@ -310,7 +318,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.level === 4) {
-      if (this.shower) this.shower.elapsed += delta;
+      if (this.shower) {
+        const falling = this.shower.elapsed < METEORS.warningMs;
+        this.shower.elapsed += delta;
+        if (falling && this.shower.elapsed >= METEORS.warningMs) playSound('impact');
+      }
       if (!this.shower || this.shower.elapsed >= cycleMs) {
         this.shower = startShower(this.snake);
         playSound('meteor');
@@ -320,7 +332,11 @@ export class GameScene extends Phaser.Scene {
         return;
       }
     }
+    const warning = this.trapCells.map((_, index) => this.trapPhaseAt(index) === 'warning');
     this.trapTime += delta;
+    if (warning.some((wasWarning, index) => wasWarning && this.trapPhaseAt(index) === 'active')) {
+      playSound('trap');
+    }
     if (this.trapDanger(this.snake[0])) {
       this.beginDeath('Голова попала в зону атаки ловушки');
       return;

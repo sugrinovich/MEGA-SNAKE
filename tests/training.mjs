@@ -1046,3 +1046,36 @@ test('fourth level saves past ten apples and wins at twenty', () => {
   assert.equal(results[0].won,true);
   assert.equal(loadRun(),null);
 });
+
+test('meteor target changes to blast and crater, then both disappear', () => {
+  const {scene} = meteorGame();
+  scene.update(0,10);
+  const {rock, mark} = scene.meteorSprites[0];
+  assert.deepEqual(mark.setFrameArgs,[6]);
+  assert.deepEqual(rock.setTextureArgs,['meteor']);
+  scene.shower.elapsed = 1500;
+  scene.drawPieces();
+  assert.deepEqual(mark.setFrameArgs,[8]);
+  assert.deepEqual(rock.setTextureArgs,['effects',7]);
+  scene.shower.elapsed = 1920;
+  scene.drawPieces();
+  assert.deepEqual(rock.setVisibleArgs,[false]);
+  assert.deepEqual(mark.setVisibleArgs,[false]);
+});
+
+test('trap arms use each equipped attack frame only while active', () => {
+  const {scene} = gauntletGame();
+  const trap = scene.courseTraps[0];
+  const skins = ['trap-spikes','trap-flower','trap-spores','trap-frost','trap-sunflower','trap-moonspore'];
+  assert.equal(trap.arms.length,4);
+  skins.forEach((skin,frame) => {
+    for (const phase of ['warning','active','safe']) {
+      trap.draw({x:5,y:4},phase,0,300,scene.layout,skin);
+      assert.deepEqual(trap.image.setVisibleArgs,[true]);
+      for (const {sprite} of trap.arms) {
+        assert.deepEqual(sprite.setVisibleArgs,[phase !== 'safe']);
+        if (phase !== 'safe') assert.deepEqual(sprite.setFrameArgs,[phase === 'warning' ? 6 : frame]);
+      }
+    }
+  });
+});

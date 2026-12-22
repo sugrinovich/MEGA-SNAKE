@@ -1,3 +1,4 @@
+import { EFFECT } from './effects';
 import type Phaser from 'phaser';
 import { METEORS } from '../settings/meteors';
 import { SNAKE_SETTINGS } from '../settings/snake';
@@ -29,25 +30,27 @@ export function meteorHit(shower: Shower, cells: readonly Cell[]): boolean {
     cells.some(cell => shower.targets.some(t => t.x === cell.x && t.y === cell.y));
 }
 
-export function drawShower(g: Phaser.GameObjects.Graphics, sprites: Phaser.GameObjects.Image[],
+export function drawShower(g: Phaser.GameObjects.Graphics, sprites: { rock: Phaser.GameObjects.Image; mark: Phaser.GameObjects.Image }[],
   shower: Shower | undefined, layout: Cell & { cellSize: number }): void {
   const s = layout.cellSize;
-  sprites.forEach((sprite, i) => {
+  sprites.forEach(({rock, mark}, i) => {
     const target = shower?.targets[i];
     if (!shower || !target || shower.elapsed >= impactEnd) {
-      sprite.setVisible(false);
+      rock.setVisible(false);
+      mark.setVisible(false);
       return;
     }
     const x = layout.x + (target.x + .5) * s;
     const y = layout.y + (target.y + .5) * s;
     const progress = shower.elapsed / METEORS.warningMs;
-    const left = x - s / 2, top = y - s / 2;
+    mark.setVisible(true).setPosition(x,y);
     if (progress >= 1) {
-      sprite.setVisible(false);
       const burst = (shower.elapsed - METEORS.warningMs) / METEORS.impactMs;
-      g.fillStyle(0xdc2010, .85).fillRect(left, top, s, s)
-        .lineStyle(s * .06, 0xffb438).strokeRect(left, top, s, s)
-        .fillStyle(0xffef99, 1 - burst).fillCircle(x, y, s * .48);
+      mark.setDepth(.5).setFrame(EFFECT.crater).setDisplaySize(s,s).setAlpha(1).setAngle(0);
+      const flash = Math.min(1, burst * 2);
+      const d = s * (.7 + .65 * flash);
+      rock.setTexture('effects', EFFECT.blast).setVisible(flash < 1).setPosition(x,y)
+        .setAngle(i * 47).setAlpha(1 - flash).setDisplaySize(d,d);
       for (let j = 0; j < 6; j++) {
         const angle = j * Math.PI / 3 + i;
         const r = s * (.18 + .62 * burst);
@@ -55,18 +58,16 @@ export function drawShower(g: Phaser.GameObjects.Graphics, sprites: Phaser.GameO
       }
       return;
     }
-    // The ring closes as the rock approaches. Only the marked tile can burn.
-    g.fillStyle(0x601204, .55).fillRect(left, top, s, s)
-      .lineStyle(s * .06, 0xffbf38).strokeRect(left, top, s, s)
-      .lineStyle(s * .07, 0xffef9b).strokeCircle(x, y, s * (.42 - .34 * progress))
-      .fillStyle(0xff9521).fillCircle(x, y, s * .08);
+    const diameter = s * (1 - .3 * progress);
+    mark.setDepth(5).setFrame(EFFECT.target).setDisplaySize(diameter,diameter).setAlpha(.8 + .2 * progress)
+      .setAngle(90 * progress);
     const startY = layout.y + s * .5;
     const h = startY + (y - startY) * progress * progress;
     const size = s * (.65 + .35 * progress);
     const trail = Math.min(h - layout.y, size * (1 + progress));
     g.fillStyle(0xff5709, .42).fillTriangle(x-size*.4,h,x+size*.4,h,x,h-trail)
       .fillStyle(0xffad22, .18).fillCircle(x,h,size*.56);
-    sprite.setVisible(true).setPosition(x,h).setDisplaySize(size,size)
+    rock.setTexture('meteor').setAlpha(1).setVisible(true).setPosition(x,h).setDisplaySize(size,size)
       .setAngle(12 * Math.sin(i + progress * 8));
   });
 }
