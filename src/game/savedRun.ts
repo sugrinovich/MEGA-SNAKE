@@ -1,3 +1,5 @@
+import { METEORS } from '../settings/meteors';
+import { cycleMs, type Shower } from './meteors';
 import { GAUNTLET } from '../settings/gauntlet';
 import { BATTLE, type LevelId } from '../settings/battle';
 import type { BattleState } from './BattleLevel';
@@ -12,6 +14,7 @@ export type SavedRun = {
   runId?: string;
   activeMs?: number;
   level?: LevelId;
+  shower?: Shower;
   battle?: BattleState;
   snake: Cell[];
   direction: Cell;
@@ -44,8 +47,12 @@ function isSavedRun(value: unknown): value is SavedRun {
   const run = value as SavedRun;
   if (run.runId !== undefined && (typeof run.runId !== 'string' || run.runId.length > 100)) return false;
   if (run.activeMs !== undefined && (!Number.isFinite(run.activeMs) || run.activeMs < 0)) return false;
+  const maxScore = run.level === 4 ? METEORS.appleGoal - 1
+    : run.level === 3 ? GAUNTLET.appleGoal - 1
+    : run.level === 2 ? BATTLE.columns * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength
+    : SNAKE_SETTINGS.applesToCharge;
   if (typeof run.started !== 'boolean' || !Number.isInteger(run.score)
-    || run.score < 0 || run.score > (run.level === 2 || run.level === 3 ? (run.level === 3 ? GAUNTLET.columns : BATTLE.columns) * SNAKE_SETTINGS.rows - SNAKE_SETTINGS.startingLength : SNAKE_SETTINGS.applesToCharge)
+    || run.score < 0 || run.score > maxScore
     || !Array.isArray(run.snake) || run.snake.length !== Math.min(SNAKE_SETTINGS.maxLength,SNAKE_SETTINGS.startingLength + run.score)
     || !run.snake.every(isCell)) return false;
   const slowDuration = run.level !== 2 && run.stage === 4 ? TIME_SLOW.trainingDurationMs : TIME_SLOW.durationMs;
@@ -61,11 +68,15 @@ function isSavedRun(value: unknown): value is SavedRun {
     && Math.abs(cell.x - run.snake[index - 1].x) + Math.abs(cell.y - run.snake[index - 1].y) !== 1)) return false;
   const [head, neck] = run.snake;
   if (!run.direction || run.direction.x !== head.x - neck.x || run.direction.y !== head.y - neck.y) return false;
-  if (run.level !== undefined && run.level !== 1 && run.level !== 2 && run.level !== 3) return false;
-  if (run.level === 3) {
+  if (run.level !== undefined && run.level !== 1 && run.level !== 2 && run.level !== 3 && run.level !== 4) return false;
+  if (run.shower !== undefined && (run.level !== 4 || !run.shower || !Number.isFinite(run.shower.elapsed)
+    || run.shower.elapsed < 0 || run.shower.elapsed >= cycleMs || !Array.isArray(run.shower.targets)
+    || run.shower.targets.length !== 2 || !run.shower.targets.every(isCell))) return false;
+  if (run.level === 3 || run.level === 4) {
+    const columns = run.level === 4 ? SNAKE_SETTINGS.columns : GAUNTLET.columns;
     if (run.stage !== 1 || run.battle || run.mob || run.charge !== 0 || run.dodges || run.slowPassed || run.finishSurvivalTime
-      || run.score >= GAUNTLET.appleGoal || run.snake.some(cell=>cell.x >= GAUNTLET.columns)) return false;
-    return run.started ? isCell(run.apple) && run.apple.x < GAUNTLET.columns && !cells.has(`${run.apple.x},${run.apple.y}`) : run.apple === null;
+      || run.snake.some(cell=>cell.x >= columns)) return false;
+    return run.started ? isCell(run.apple) && run.apple.x < columns && !cells.has(`${run.apple.x},${run.apple.y}`) : run.apple === null;
   }
   if (run.level === 2) {
     if (run.snake.some(cell=>cell.x >= BATTLE.columns) || (run.apple && run.apple.x >= BATTLE.columns)) return false;

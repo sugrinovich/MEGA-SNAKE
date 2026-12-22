@@ -430,15 +430,23 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:15});
   menu.showResult({won:true,reason:'Три жука',apples:37,level:2,reward:15});
   assert.equal(loadProfile().apples,30);
-  assert.deepEqual(loadProfile().levelStars,[3,3,0]);
+  assert.deepEqual(loadProfile().levelStars,[3,3,0,0]);
   elements.get('result-main').click();
   const thirdLevel=elements.get('map-viewport').children[0].children[2];
   assert.equal(thirdLevel.disabled,false);
   elements.get('result-restart').click();
   menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:15});
   menu.showResult({won:true,reason:'Ловушки',apples:50,level:3,reward:15});
-  assert.equal(loadProfile().apples,45);assert.deepEqual(loadProfile().levelStars,[3,3,3]);
+  assert.equal(loadProfile().apples,45);assert.deepEqual(loadProfile().levelStars,[3,3,3,0]);
   assert.equal(elements.get('inventory-apples').textContent,'45');
+  elements.get('result-main').click();
+  const levels = elements.get('map-viewport').children[0].children;
+  assert.equal(levels[3].disabled,false);
+  assert.equal(levels[4].disabled,true);
+  elements.get('result-restart').click();
+  menu.showResult({won:true,reason:'Метеориты',apples:20,level:4,reward:15});
+  assert.deepEqual(loadProfile().levelStars,[3,3,3,3]);
+  assert.equal(loadProfile().apples,60);
 });
 
 test('time slow lasts ten seconds and recharges thirty seconds after activation', async()=>{
@@ -967,4 +975,59 @@ test('apples exclude every patrol cell but may spawn inside patrol loops; old ro
   for(let i=0;i<100;i++) {
     restored.spawnApple();assert.equal(routeCells.has(`${restored.apple.x},${restored.apple.y}`),false);
   }
+});
+
+function meteorGame() {
+  storage.clear();
+  const run = game();
+  run.scene.startLevel(4);
+  run.scene.create();
+  run.scene.startCheckpoint();
+  return run;
+}
+
+test('meteor warning tracks the initial course, freezes on pause and survives reload', () => {
+  const {scene} = meteorGame();
+  scene.update(0, 10);
+  const target = scene.shower.targets[0];
+  assert.equal(target.x, scene.snake[0].x + 7);
+  scene.pauseRun();
+  scene.update(0, 100);
+  assert.equal(scene.shower.elapsed, 0);
+  const restored = game().scene;
+  assert.deepEqual(restored.shower, scene.shower);
+  restored.resumeRun();
+  for (let i = 0; i < 15; i++) restored.update(0, 100);
+  assert.equal(restored.status, 'dying');
+  assert.match(restored.deathReason, /метеорита/);
+});
+
+test('a turn dodges a meteor and a still burning square kills on entry', () => {
+  const {scene} = meteorGame();
+  scene.update(0, 10);
+  scene.shower.targets[1] = {x:1,y:1};
+  scene.turnQueue.push({x:0,y:-1});
+  for (let i = 0; i < 15; i++) scene.update(0, 100);
+  assert.equal(scene.status, 'playing');
+  scene.direction = {x:1,y:0};
+  scene.shower.targets[0] = {x:scene.snake[0].x+2,y:scene.snake[0].y};
+  scene.step();
+  assert.equal(scene.status, 'dying');
+  assert.match(scene.deathReason, /метеорита/);
+});
+
+test('fourth level saves past ten apples and wins at twenty', () => {
+  const {scene, results} = meteorGame();
+  scene.snake = Array.from({length:18}, (_,i)=>({x:19-i,y:8}));
+  scene.previousSnake = structuredClone(scene.snake);
+  scene.applesCollected = 19;
+  scene.apple = {x:20,y:8};
+  scene.persistRun();
+  assert.equal(loadRun().score,19);
+  scene.step();
+  assert.equal(scene.status,'celebrating');
+  for (let i=0;i<18;i++) scene.update(0,100);
+  assert.equal(results[0].level,4);
+  assert.equal(results[0].won,true);
+  assert.equal(loadRun(),null);
 });

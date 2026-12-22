@@ -7,7 +7,7 @@ function patrol(corners: readonly (readonly [number, number])[]) {
   });
 }
 
-export type LevelId = 1 | 2 | 3;
+export type LevelId = 1 | 2 | 3 | 4;
 export const BATTLE = {
   columns: 26,
   waveSize: 2,

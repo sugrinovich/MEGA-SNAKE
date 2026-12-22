@@ -1,3 +1,4 @@
+import { METEORS } from '../settings/meteors';
 import { GAUNTLET } from '../settings/gauntlet';
 import { BATTLE, type LevelId } from '../settings/battle';
 import type { TimeSlowState } from '../game/TimeSlow';
@@ -329,11 +330,11 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setLevel: (level, defeated, apples) => {
       currentLevel = level;
-      if (level === 3) {
+      if (level === 3 || level === 4) {
         slowButton.hidden = false;
         element<HTMLElement>('charge-panel').hidden = true;
-        element<HTMLElement>('training-stage-label').textContent = 'УРОВЕНЬ 3 · ЛОВУШКИ';
-        trainingGoal.textContent = `Яблоки ${apples} / ${GAUNTLET.appleGoal}`;
+        element<HTMLElement>('training-stage-label').textContent = level === 4 ? 'УРОВЕНЬ 4 · МЕТЕОРИТЫ' : 'УРОВЕНЬ 3 · ЛОВУШКИ';
+        trainingGoal.textContent = `Яблоки ${apples} / ${level === 4 ? METEORS.appleGoal : GAUNTLET.appleGoal}`;
       }
       if (level === 2) {
         slowButton.hidden = false;
@@ -382,7 +383,7 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = scene.getMode() === 'classic' ? 'На поле одновременно до 10 яблок. Избегай опасностей; заряд побеждает жуков, пробел замедляет время, если способности включены. Нажми любую клавишу для старта.' : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      readyHint.textContent = scene.getMode() === 'classic' ? 'На поле одновременно до 10 яблок. Избегай опасностей; заряд побеждает жуков, пробел замедляет время, если способности включены. Нажми любую клавишу для старта.' : currentLevel === 4 ? `Собери ${METEORS.appleGoal} яблок. Выведи голову из жёлтого квадрата до удара. Красный квадрат опасен! Пробел замедляет время. Нажми любую клавишу для старта.` : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
     },
     showResult: ({ won, reason, apples, level = 1, reward = LEVEL_MAP.completionReward, mode = 'campaign' }) => {
       if (mode === 'classic') {

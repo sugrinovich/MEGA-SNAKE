@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { METEORS } from '../settings/meteors';
+import { cycleMs, drawShower, meteorHit, startShower, type Shower } from './meteors';
 import { GAUNTLET } from '../settings/gauntlet';
 import { CLASSIC, type ClassicOptions } from '../settings/classic';
 import { generateClassicLayout, type ClassicLayout } from './classicLayout';
@@ -86,6 +88,7 @@ export class GameScene extends Phaser.Scene {
   private checkpoint: TrainingStage = loadTrainingCheckpoint();
   private stage: TrainingStage = 1;
   private dodges = 0;
+  private shower?: Shower;
   private trapTime = 0;
   private savedRun = loadRun();
   private level: LevelId = this.savedRun?.level ?? 1;
@@ -192,6 +195,7 @@ export class GameScene extends Phaser.Scene {
     this.charge = this.stage === 2 ? checkpointScore : 0;
     this.timeSinceStep = 0;
 
+    this.shower = this.savedRun?.shower;
     const savedMob = this.savedRun?.mob;
     const savedBattle = this.savedRun?.battle;
     if (this.savedRun && this.mode === 'campaign') {
@@ -286,8 +290,9 @@ export class GameScene extends Phaser.Scene {
     if (this.status === 'celebrating') {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
-      if (this.victoryTime >= (this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
-        if (this.level === 3) this.finish('won', `Собраны ${GAUNTLET.appleGoal} яблок среди ловушек`);
+      if (this.victoryTime >= (this.level === 4 ? METEORS.victoryDelayMs : this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
+        if (this.level === 4) this.finish('won', `Собрано ${METEORS.appleGoal} яблок под метеоритным дождём`);
+        else if (this.level === 3) this.finish('won', `Собраны ${GAUNTLET.appleGoal} яблок среди ловушек`);
         else if (this.level === 2) this.finish('won', 'Побеждены четыре жука');
         else this.advanceStage(3);
       }
@@ -298,6 +303,17 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.level === 4) {
+      if (this.shower) this.shower.elapsed += delta;
+      if (!this.shower || this.shower.elapsed >= cycleMs) {
+        this.shower = startShower(this.snake[0], this.direction);
+        playSound('meteor');
+      }
+      if (meteorHit(this.shower, this.snake[0])) {
+        this.beginDeath('Голову задел осколок метеорита');
+        return;
+      }
+    }
     this.trapTime += delta;
     if (this.trapDanger(this.snake[0])) {
       this.beginDeath('Голова попала в зону атаки ловушки');
@@ -377,6 +393,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.shower && meteorHit(this.shower, next)) {
+      this.beginDeath('Голову задел осколок метеорита');
+      return;
+    }
     if (this.trapDanger(next)) {
       this.beginDeath('Голова попала в зону атаки ловушки');
       return;
@@ -422,9 +442,9 @@ export class GameScene extends Phaser.Scene {
       this.persistRun();
       return;
     }
-    if (this.level === 3) {
+    if (this.level === 3 || this.level === 4) {
       this.callbacks.onLevelChange?.(this.level,0,this.applesCollected);
-      if (this.applesCollected >= GAUNTLET.appleGoal) {
+      if (this.applesCollected >= (this.level === 4 ? METEORS.appleGoal : GAUNTLET.appleGoal)) {
         this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
       } else {
         if (!this.apple) this.spawnApple();
@@ -760,6 +780,7 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
+    if (this.shower && this.status !== 'celebrating') drawShower(this.chargeGraphics, this.shower, this.layout);
     this.battle?.draw(this.glowTime,this.layout);
     if (this.mode === 'campaign' && this.level === 1 && this.stage === 2) this.mob.draw(this.glowTime, this.layout);
     else this.mob.setVisible(false);
@@ -1003,7 +1024,7 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'classic' || !this.runAvailable) return;
     saveRun({
       runId: this.runId, activeMs: this.activeMs,
-      level: this.level, battle: this.battle?.state,
+      level: this.level, shower: this.shower, battle: this.battle?.state,
       snake: this.snake,
       direction: this.direction,
       apple: this.apple,
