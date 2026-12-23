@@ -93,6 +93,7 @@ export class GameScene extends Phaser.Scene {
   private dodges = 0;
   private meteorSprites: { rock: Phaser.GameObjects.Image; mark: Phaser.GameObjects.Image }[] = [];
   private shower?: Shower;
+  private reverseSteps = 0;
   private trapTime = 0;
   private savedRun = loadRun();
   private level: LevelId = this.savedRun?.level ?? 1;
@@ -151,7 +152,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('effects')) {
       this.load.spritesheet('effects', effectsUrl, { frameWidth: EFFECT.size, frameHeight: EFFECT.size });
     }
-    if (this.level === 4 && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
+    if (this.level >= 4 && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
     if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
@@ -204,6 +205,7 @@ export class GameScene extends Phaser.Scene {
     this.timeSinceStep = 0;
 
     this.shower = this.savedRun?.shower;
+    this.reverseSteps = this.level === 5 ? this.savedRun?.reverseSteps ?? this.nextReverseSteps() : 0;
     const savedMob = this.savedRun?.mob;
     const savedBattle = this.savedRun?.battle;
     if (this.savedRun && this.mode === 'campaign') {
@@ -244,7 +246,7 @@ export class GameScene extends Phaser.Scene {
     this.classicAppleSprites = this.mode === 'classic'
       ? Array.from({ length: CLASSIC.appleCount - 1 }, () => this.add.image(0, 0, 'apple').setDepth(3).setVisible(false)) : [];
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
-    this.meteorSprites = this.level === 4
+    this.meteorSprites = this.level >= 4
       ? Array.from({ length: METEORS.count }, () => ({
           rock: this.add.image(0, 0, 'meteor').setDepth(1).setVisible(false),
           mark: this.add.image(0, 0, 'effects', EFFECT.target).setDepth(.5).setVisible(false),
@@ -304,8 +306,8 @@ export class GameScene extends Phaser.Scene {
     if (this.status === 'celebrating') {
       this.victoryTime += Math.min(delta, this.stepMs);
       this.drawPieces(Math.min(1, this.victoryTime / this.stepMs));
-      if (this.victoryTime >= (this.level === 4 ? METEORS.victoryDelayMs : this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
-        if (this.level === 4) this.finish('won', `Собрано ${METEORS.appleGoal} яблок под метеоритным дождём`);
+      if (this.victoryTime >= (this.level >= 4 ? METEORS.victoryDelayMs : this.level === 3 ? GAUNTLET.victoryDelayMs : this.level === 2 ? BATTLE.victoryDelayMs : TRAINING_SETTINGS.victoryDelayMs)) {
+        if (this.level >= 4) this.finish('won', `Собрано ${METEORS.appleGoal} яблок под метеоритным дождём`);
         else if (this.level === 3) this.finish('won', `Собраны ${GAUNTLET.appleGoal} яблок среди ловушек`);
         else if (this.level === 2) this.finish('won', 'Побеждены четыре жука');
         else this.advanceStage(3);
@@ -317,7 +319,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.level === 4) {
+    if (this.level >= 4) {
       if (this.shower) {
         const falling = this.shower.elapsed < METEORS.warningMs;
         this.shower.elapsed += delta;
@@ -396,7 +398,24 @@ export class GameScene extends Phaser.Scene {
     this.turnQueue.push(next);
   }
 
+  private nextReverseSteps(): number {
+    const { reverseMinSteps, reverseMaxSteps } = METEORS;
+    return reverseMinSteps + Math.floor(Math.random() * (reverseMaxSteps - reverseMinSteps + 1));
+  }
+
   private step(): void {
+    if (this.level === 5 && --this.reverseSteps === 0) {
+      // Swap ends at a cell boundary. Leave one beat to steer away from a wall.
+      this.snake.reverse();
+      const [head, neck] = this.snake;
+      this.direction = { x: head.x - neck.x, y: head.y - neck.y };
+      this.previousSnake = this.snake.slice();
+      this.turnQueue = [];
+      this.reverseSteps = this.nextReverseSteps();
+      playSound('ability');
+      this.persistRun();
+      return;
+    }
     this.direction = this.turnQueue.shift() ?? this.direction;
     this.classicPhaseDirty = true;
 
@@ -464,9 +483,9 @@ export class GameScene extends Phaser.Scene {
       this.persistRun();
       return;
     }
-    if (this.level === 3 || this.level === 4) {
+    if (this.level >= 3) {
       this.callbacks.onLevelChange?.(this.level,0,this.applesCollected);
-      if (this.applesCollected >= (this.level === 4 ? METEORS.appleGoal : GAUNTLET.appleGoal)) {
+      if (this.applesCollected >= (this.level >= 4 ? METEORS.appleGoal : GAUNTLET.appleGoal)) {
         this.status = 'celebrating'; this.victoryTime = 0; this.runAvailable = false; saveRun(null);
       } else {
         if (!this.apple) this.spawnApple();
@@ -802,7 +821,7 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
-    if (this.level === 4) {
+    if (this.level >= 4) {
       drawShower(this.chargeGraphics, this.meteorSprites, this.status === 'celebrating' ? undefined : this.shower, this.layout);
     }
     this.battle?.draw(this.glowTime,this.layout);
@@ -889,6 +908,12 @@ export class GameScene extends Phaser.Scene {
     }
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
+    if (this.level === 5 && this.status === 'playing' && this.reverseSteps <= METEORS.reverseWarningSteps) {
+      const tail = positions[positions.length - 1];
+      this.drawGlow(tail.x, tail.y, cellSize * 1.6, 0x36eaff, 0);
+      const radius = cellSize * (.56 + .09 * Math.sin(this.glowTime / 80));
+      this.chargeGraphics.lineStyle(cellSize * .075, 0x89faff).strokeCircle(tail.x, tail.y, radius);
+    }
     const head = positions[0];
     if (!dying) {
       this.drawGlow(head.x, head.y, cellSize * (this.isCharged() ? 1.8 : 1.2), this.isCharged() ? 0xffdc55 : 0x91fbc0, 0);
@@ -1048,6 +1073,7 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'classic' || !this.runAvailable) return;
     saveRun({
       runId: this.runId, activeMs: this.activeMs,
+      reverseSteps: this.level === 5 ? this.reverseSteps : undefined,
       level: this.level, shower: this.shower, battle: this.battle?.state,
       snake: this.snake,
       direction: this.direction,

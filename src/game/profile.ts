@@ -1,16 +1,16 @@
 import { SKINS, DEFAULT_TRAPS } from '../settings/skins';
 
-export type Profile = { apples: number; owned: string[]; snake: string; apple: string; beetle: string; trap: string[]; hasStartedGame: boolean; stars: number; levelStars: [number, number, number, number] };
+export type Profile = { apples: number; owned: string[]; snake: string; apple: string; beetle: string; trap: string[]; hasStartedGame: boolean; stars: number; levelStars: [number, number, number, number, number] };
 const KEY = 'mega-snake-profile-v1';
 export function loadProfile(): Profile {
-  const profile: Profile = { apples: 0, owned: ['emerald', 'ruby', 'jungle-beetle', ...DEFAULT_TRAPS], snake: 'emerald', apple: 'ruby', beetle: 'jungle-beetle', trap: [...DEFAULT_TRAPS], hasStartedGame: false, stars: 0, levelStars: [0,0,0,0] };
+  const profile: Profile = { apples: 0, owned: ['emerald', 'ruby', 'jungle-beetle', ...DEFAULT_TRAPS], snake: 'emerald', apple: 'ruby', beetle: 'jungle-beetle', trap: [...DEFAULT_TRAPS], hasStartedGame: false, stars: 0, levelStars: [0,0,0,0,0] };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!saved || typeof saved !== 'object') return profile;
     if (Number.isInteger(saved.stars) && saved.stars >= 0 && saved.stars <= 3) profile.stars = saved.stars;
     profile.levelStars[0] = profile.stars;
     if (Array.isArray(saved.levelStars)) {
-      for (const index of [0,1,2,3] as const) {
+      for (const index of [0,1,2,3,4] as const) {
         const stars = saved.levelStars[index];
         if (Number.isInteger(stars) && stars >= 0 && stars <= 3) profile.levelStars[index] = stars;
       }

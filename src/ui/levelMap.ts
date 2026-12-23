@@ -21,7 +21,7 @@ export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (leve
   section.setAttribute('aria-label', 'Карта кампании');
   for (let slot = 0; slot < LEVEL_MAP.levelCount; slot += 1) {
       const level = slot + 1;
-      const playable = level === 1 || ((level === 2 || level === 3 || level === 4) && getStars((level - 1) as LevelId) > 0);
+      const playable = level === 1 || getStars((level - 1) as LevelId) > 0;
       const button = document.createElement('button');
       button.type = 'button';
       button.id = `level-${level}`;
@@ -33,7 +33,7 @@ export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (leve
       button.style.top = `${LEVEL_MAP.trailHeights[slot]}%`;
       const number = document.createElement('strong'); number.textContent = String(level);
       const label = document.createElement('span'); label.className = 'level-node-label';
-      label.textContent = level === 1 ? 'Обучение' : level === 2 ? 'Атака жуков' : level === 3 ? 'Ловушечное безумие' : level === 4 ? 'Метеоритный дождь' : 'Закрыт';
+      label.textContent = level === 1 ? 'Обучение' : level === 2 ? 'Атака жуков' : level === 3 ? 'Ловушечное безумие' : level === 4 ? 'Метеоритный дождь' : 'Метеориты и реверс';
       const stars = document.createElement('span'); stars.className = 'level-stars';
       stars.dataset.level = String(level);
       ratings.push(stars);
@@ -41,8 +41,8 @@ export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (leve
       artwork.src = levelButtonUrl; artwork.alt = ''; artwork.className = 'level-node-art';
       artwork.draggable = false;
       button.append(artwork, number, label, stars);
-      if (level === 1 || level === 2 || level === 3 || level === 4) button.addEventListener('click', () => {
-        if (level === 1 || getStars((level - 1) as LevelId) > 0) onPlay(level);
+      button.addEventListener('click', () => {
+        if (level === 1 || getStars((level - 1) as LevelId) > 0) onPlay(level as LevelId);
       });
       section.append(button);
   }
@@ -54,14 +54,14 @@ export function createLevelMap(onPlay: (level: LevelId) => void, getStars: (leve
     open(): void {
       nodes.forEach((button,index) => {
         const level = index + 1;
-        const playable = level === 1 || ((level === 2 || level === 3 || level === 4) && getStars((level - 1) as LevelId) > 0);
+        const playable = level === 1 || getStars((level - 1) as LevelId) > 0;
         button.disabled = !playable;
         button.classList.toggle('is-open', playable);
         button.classList.toggle('is-closed', !playable);
         button.setAttribute('aria-label', `Уровень ${level}. ${playable ? 'Играть' : 'Пока закрыт'}`);
       });
       for (const rating of ratings) {
-        const count = Number(rating.dataset.level) <= 4 ? getStars(Number(rating.dataset.level) as LevelId) : 0;
+        const count = getStars(Number(rating.dataset.level) as LevelId);
         rating.replaceChildren();
         rating.setAttribute('aria-label', `${count} из 3 звёзд`);
         for (let i = 0; i < 3; i += 1) {

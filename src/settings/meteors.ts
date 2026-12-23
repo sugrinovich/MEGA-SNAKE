@@ -1,4 +1,7 @@
 export const METEORS = {
+  reverseMinSteps: 30,
+  reverseMaxSteps: 50,
+  reverseWarningSteps: 5,
   appleGoal: 20,
   warningMs: 1500,
   impactMs: 420,
