@@ -460,7 +460,17 @@ export function createMenu(scene: GameScene): MenuController {
         return;
       }
       element<HTMLButtonElement>('result-main').textContent = 'На карту ←';
-      if (won && !rewardGranted) { profile.apples += reward; profile.levelStars[level - 1] = 3; profile.stars = profile.levelStars[0]; rewardGranted = true; persist(); }
+      if (won && !rewardGranted) {
+        const completed = profile.levelStars.every(stars => stars > 0);
+        profile.apples += reward;
+        profile.levelStars[level - 1] = 3;
+        profile.stars = profile.levelStars[0];
+        rewardGranted = true;
+        persist();
+        if (!completed && profile.levelStars.every(stars => stars > 0)) {
+          trackEvent('campaign_completed', { mode: 'campaign', level, levels_completed: LEVEL_MAP.levelCount });
+        }
+      }
       resultTitle.textContent = won ? 'Раунд пройден!' : 'Попытка окончена';
       resultStars.hidden = !won;
       resultStars.replaceChildren();

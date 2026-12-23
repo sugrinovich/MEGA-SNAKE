@@ -1,3 +1,4 @@
+import { trackEvent } from './metrika';
 import { buySkin, saveProfile, equipTrap, type Profile } from '../game/profile';
 import { SKINS } from '../settings/skins';
 import { SKIN_ART } from '../game/skinArt';
@@ -140,6 +141,7 @@ export function createInventory(profile: Profile, onSelect: () => void) {
     if (!inspected) return;
     if (!profile.owned.includes(inspected.id)) {
       if (!buySkin(profile, inspected.id)) return;
+      trackEvent('skin_purchased', { skin_id: inspected.id, skin_kind: inspected.kind, price_apples: inspected.price });
       message.textContent = '';
       persist();
       render();

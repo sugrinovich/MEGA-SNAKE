@@ -31,7 +31,7 @@ import sporesUrl from './trap-spores.png';
 import { TRAINING_SETTINGS } from '../settings/training';
 import { TrainingMob } from '../characters/TrainingMob';
 import mobUrl from '../characters/jungle-beetle.png';
-import { trackEvent } from '../ui/metrika';
+import { trackClassicStart, trackEvent } from '../ui/metrika';
 import { playSound } from '../ui/sound';
 import { SKIN_ART } from './skinArt';
 import { SKINS } from '../settings/skins';
@@ -573,6 +573,7 @@ export class GameScene extends Phaser.Scene {
     if (this.runStarted) return;
     this.runStarted = true;
     trackEvent('game_start', { run_id: this.runId, mode: this.mode, level: this.level, phase: this.stage });
+    if (this.mode === 'classic') trackClassicStart(this.runId, this.classicOptions);
   }
 
   private trackEnd(outcome: 'victory' | 'defeat'): void {

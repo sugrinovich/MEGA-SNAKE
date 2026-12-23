@@ -76,13 +76,27 @@ test('analytics keeps one run id from start through result and changes it on res
   scene.direction={x:1,y:0}; scene.step();
   for(let i=0;i<8;i++)scene.update(0,210);
   const goals=analyticsCalls.filter(call=>call[1]==='reachGoal');
-  assert.deepEqual(goals.map(call=>call[2]),['game_start','game_over']);
-  assert.equal(goals[0][3].run_id,goals[1][3].run_id);
-  assert.equal(goals[1][3].outcome,'defeat');
+  assert.deepEqual(goals.map(call=>call[2]),['game_start','classic_started','game_over']);
+  assert.ok(goals.every(call=>call[3].run_id===goals[0][3].run_id));
+  assert.equal(goals[2][3].outcome,'defeat');
   scene.restartRun(); scene.create(); scene.startCheckpoint();
   const starts=analyticsCalls.filter(call=>call[2]==='game_start');
   assert.equal(starts.length,2);
   assert.notEqual(starts[0][3].run_id,starts[1][3].run_id);
+});
+
+test('only starting a different classic configuration counts as a settings change',()=>{
+  analyticsCalls.length=0;
+  const {scene}=game();
+  scene.startClassic();scene.create();scene.startCheckpoint();
+  scene.startClassic({...scene.getClassicOptions(),reverse:true});scene.create();
+  const events=name=>analyticsCalls.filter(call=>call[2]===name);
+  assert.equal(events('classic_settings_changed').length,0);
+  scene.startCheckpoint();
+  scene.restartRun();scene.create();scene.startCheckpoint();
+  assert.equal(events('classic_started').length,3);
+  assert.equal(events('classic_settings_changed').length,1);
+  assert.equal(events('classic_settings_changed')[0][3].reverse,true);
 });
 
 test('a throwing analytics client cannot interrupt startup or navigation',async()=>{
@@ -363,6 +377,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
     classes=new Set();
     classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};
     addEventListener(name,handler){this.handlers[name]=handler;}
+    showModal(){}
+    close(){}
     setPointerCapture(id){this.pointer=id;}
     setAttribute(){}
     replaceChildren(){this.children=[];}
@@ -377,7 +393,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   globalThis.HTMLElement=Element;
   globalThis.document=Object.assign(new Element(),{getElementById:id=>elements.get(id),createElement:()=>new Element(),activeElement:null,hidden:false});
   const keyHandlers=[];
-  globalThis.window={addEventListener(name,fn,capture){if(name==='keydown')keyHandlers.push({fn,capture});},matchMedia:()=>({matches:false})};
+  analyticsCalls.length=0;
+  globalThis.window={ym:(...args)=>analyticsCalls.push(args),location:{origin:"https://example.org",pathname:"/"},addEventListener(name,fn,capture){if(name==='keydown')keyHandlers.push({fn,capture});},matchMedia:()=>({matches:false})};
   const {createMenu}=await import(moduleUrl(resolve('src/ui/menu.ts')));
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
@@ -525,6 +542,19 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   menu.showResult({won:true,reason:'Реверс',apples:20,level:5,reward:15});
   assert.deepEqual(loadProfile().levelStars,[3,3,3,3,3]);
   assert.equal(loadProfile().apples,75);
+  elements.get('result-restart').click();
+  menu.showResult({won:true,reason:'Реверс',apples:20,level:5});
+  const completions=analyticsCalls.filter(call=>call[2]==='campaign_completed');
+  assert.equal(completions.length,1);
+  assert.equal(completions[0][3].level,5);
+  elements.get('open-snake-skins').click();
+  elements.get('skin-grid').children[1].click();
+  elements.get('skin-action').click();
+  elements.get('skin-action').click();
+  const purchases=analyticsCalls.filter(call=>call[2]==='skin_purchased');
+  assert.equal(purchases.length,1);
+  assert.equal(purchases[0][3].skin_id,'forest');
+  assert.equal(purchases[0][3].price_apples,10);
 });
 
 test('time slow lasts ten seconds and recharges thirty seconds after activation', async()=>{
