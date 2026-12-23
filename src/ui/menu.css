@@ -88,6 +88,15 @@ button { font: inherit; }
   margin: 0 auto;
 }
 .brand-block { text-align: center; }
+.first-goal {
+  max-width: 38ch;
+  margin: 20px auto 0;
+  color: #fff5d8;
+  font-size: clamp(15px, 1.6vw, 20px);
+  font-weight: 700;
+  line-height: 1.4;
+  text-shadow: 0 2px 3px #492004, 0 0 8px #492004;
+}
 .brand-snake { width: clamp(90px, 11vw, 155px); height: auto; filter: drop-shadow(0 12px 10px #4f270e); }
 .brand-block h1 {
   margin: 12px 0;

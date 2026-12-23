@@ -14,7 +14,7 @@
       <div id="stage">
         <div id="game" aria-label="Игровое поле Mega Snake"></div>
         <div id="game-hud" class="game-hud" hidden>
-          <div class="hud-title"><span id="training-stage-label">ОБУЧЕНИЕ · 1 / 4</span><strong id="training-goal">Собери яблоки</strong></div>
+          <div class="hud-title"><span id="training-stage-label">ОБУЧЕНИЕ · 1 / 4</span><strong id="training-goal" aria-live="polite"></strong></div>
           <div id="charge-panel" class="hud-score" hidden>
             <div id="charge-meter" class="charge-meter" role="progressbar" aria-label="Заряд головы" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
               <div class="charge-emblem" aria-hidden="true">
@@ -52,10 +52,12 @@
               <div class="brand-block">
                 <img id="brand-snake" class="brand-snake" alt="" aria-hidden="true">
                 <h1>MEGA<br><span>SNAKE</span></h1>
+                <p class="first-goal" id="first-goal"></p>
               </div>
               <div class="main-actions">
                 <div class="panel-content">
                   <h2 class="panel-heading">МЕНЮ</h2>
+                  <button id="quick-training" class="menu-button primary" type="button" hidden>Обучение <span>↗</span></button>
                   <button id="new-game" class="menu-button primary" type="button">Новая игра <span>↗</span></button>
                   <button id="continue-game" class="menu-button" type="button">Продолжить <span>→</span></button>
                   <button id="exit-game" class="menu-button quiet" type="button">Выйти <span>×</span></button>

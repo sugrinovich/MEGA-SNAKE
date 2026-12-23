@@ -38,7 +38,7 @@ export type MenuController = {
   setReady: (ready: boolean) => void;
   showResult: (result: GameResult) => void;
   setTutorial: (stage: TrainingStage | null) => void;
-  setTraining: (stage: TrainingStage, dodges: number) => void;
+  setTraining: (stage: TrainingStage, progress: number) => void;
   setClassicScore: (apples: number) => void;
 };
 
@@ -56,6 +56,9 @@ export function createMenu(scene: GameScene): MenuController {
     exit: element<HTMLElement>('exit-menu'),
     result: element<HTMLElement>('result-menu'),
   };
+  const quickTraining = element<HTMLButtonElement>('quick-training');
+  element<HTMLElement>('first-goal').textContent =
+    `Первая цель — собрать ${TRAINING_SETTINGS.firstStageApples} яблок. Управляй стрелками или WASD. Обходи стены и свой хвост.`;
   const continueButton = element<HTMLButtonElement>('continue-game');
   const classicBeetles = element<HTMLInputElement>('classic-beetles');
   const classicTraps = element<HTMLInputElement>('classic-traps');
@@ -107,9 +110,8 @@ export function createMenu(scene: GameScene): MenuController {
   const tutorial = element<HTMLElement>('tutorial-overlay');
   let tutorialStage: TrainingStage | null = null;
   let currentLevel: LevelId = 1;
-  let currentStage: TrainingStage = 1;
   const lessons = {
-    1: ['Собери 5 яблок', 'Управляй змейкой: WASD или стрелки. Собери пять яблок, чтобы вырасти. Избегай стен и собственного тела. Длина ограничена 18 сегментами; затем яблоки продолжают давать счёт и заряд.'],
+    1: [`Собери ${TRAINING_SETTINGS.firstStageApples} яблок`, 'Управляй змейкой стрелками или клавишами WASD. Каждое яблоко удлиняет змейку. Избегай стен и собственного тела. Длина ограничена 18 сегментами; затем яблоки продолжают давать счёт и заряд.'],
     2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
     3: ['Зоны ловушек', 'Сначала ловушки выключены, затем включаются после предупреждения. Их зона — клетка ловушки и четыре соседние клетки, диагонали безопасны. Зелёная зона безопасна, жёлтая предупреждает, красная атакует. Обойди ловушки и пройди три светящиеся отметки по порядку: они находятся вне опасных зон. После последней продержись ещё 3,5 секунды. Опасность проверяется по голове.'],
     4: ['Замедли время', 'Подойди к первой отметке и нажми пробел: на 8 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Здесь ловушки постоянно активны: обходи красные зоны, замедление их не отключает. После ошибки способность снова готова.'],
@@ -181,8 +183,10 @@ export function createMenu(scene: GameScene): MenuController {
     screens.exit.hidden = screen !== 'exit';
     screens.result.hidden = screen !== 'result';
     inventory.render();
-    continueButton.disabled = !canContinue();
-    continueButton.title = canContinue() ? 'Вернуться к текущей арене' : 'Сначала начните новую игру';
+    const continuing = canContinue();
+    quickTraining.hidden = continuing;
+    continueButton.hidden = !continuing;
+    continueButton.disabled = !continuing;
     lobbyTitle.textContent = lobbyMode === 'new' ? 'Новая игра' : 'Продолжить';
   }
 
@@ -202,6 +206,11 @@ export function createMenu(scene: GameScene): MenuController {
   }
 
   element<HTMLButtonElement>('new-game').addEventListener('click', () => openLobby('new'));
+  quickTraining.addEventListener('click', () => {
+    if (canContinue()) return;
+    lobbyMode = 'new';
+    beginLevel(1);
+  });
   continueButton.addEventListener('click', () => openLobby('continue'));
   function beginLevel(level: LevelId): void {
     if (scene.getMode() === 'classic' && lobbyMode === 'continue' && scene.resumeCampaign(level)) {
@@ -369,12 +378,18 @@ export function createMenu(scene: GameScene): MenuController {
       render();
       if (!tutorial.hidden) element<HTMLButtonElement>('tutorial-start').focus({ preventScroll: true });
     },
-    setTraining: (stage, dodges) => {
-      currentStage = stage;
+    setTraining: (stage, progress) => {
       slowButton.hidden = stage !== 4;
       element<HTMLElement>('charge-panel').hidden = stage !== 2;
       element<HTMLElement>('training-stage-label').textContent = `ОБУЧЕНИЕ · ${stage} / 4`;
-      trainingGoal.textContent = stage === 1 ? 'Собери яблоки' : stage === 2 ? 'Победи жука' : stage === 3 ? (dodges === TRAINING_SETTINGS.dodgesToWin ? 'Продержись 3,5 с' : `Проход ${dodges} / 3`) : dodges === TRAINING_SETTINGS.slowPassage.length ? 'Продержись 3,5 с' : `Проход ${dodges} / ${TRAINING_SETTINGS.slowPassage.length}`;
+      if (stage === 1) {
+        trainingGoal.textContent = `Яблоки ${progress} / ${TRAINING_SETTINGS.firstStageApples}`;
+      } else if (stage === 2) {
+        trainingGoal.textContent = 'Победи жука';
+      } else {
+        const goal = stage === 3 ? TRAINING_SETTINGS.dodgesToWin : TRAINING_SETTINGS.slowPassage.length;
+        trainingGoal.textContent = progress === goal ? 'Продержись 3,5 с' : `Проход ${progress} / ${goal}`;
+      }
     },
     setCharge: (score) => {
       const charged = score >= SNAKE_SETTINGS.applesToCharge;
@@ -385,7 +400,6 @@ export function createMenu(scene: GameScene): MenuController {
       chargeMeter.style.setProperty('--charge-cutoff', `${100 - charge / SNAKE_SETTINGS.applesToCharge * 100}%`);
       chargeMeter.style.setProperty('--charge-strength', String(charge / SNAKE_SETTINGS.applesToCharge));
       chargeCells.forEach((cell, index) => cell.classList.toggle('is-filled', index < charge));
-      if (scene.getMode() === 'campaign' && currentLevel === 1 && currentStage === 1) trainingGoal.textContent = charged ? 'Заряд готов' : 'Собери яблоки';
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;

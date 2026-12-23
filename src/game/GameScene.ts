@@ -51,7 +51,7 @@ export type GameSceneCallbacks = {
   onTutorialChange?: (stage: TrainingStage | null) => void;
   onLevelChange?: (level: LevelId, defeated: number, apples: number) => void;
   onSlowChange?: (state: TimeSlowState) => void;
-  onTrainingChange?: (stage: TrainingStage, dodges: number) => void;
+  onTrainingChange?: (stage: TrainingStage, progress: number) => void;
   onClassicScore?: (apples: number) => void;
 };
 
@@ -496,9 +496,12 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.stage === 1 && this.applesCollected === TRAINING_SETTINGS.firstStageApples) {
-      this.advanceStage(2);
-      return;
+    if (this.stage === 1 && ateApple) {
+      this.callbacks.onTrainingChange?.(1, this.applesCollected);
+      if (this.applesCollected === TRAINING_SETTINGS.firstStageApples) {
+        this.advanceStage(2);
+        return;
+      }
     }
     if (hitMob) {
       this.resetCharge();
@@ -547,7 +550,8 @@ export class GameScene extends Phaser.Scene {
   private notifyTraining(): void {
     this.callbacks.onLevelChange?.(this.level,this.battle?.defeated ?? 0,this.applesCollected);
     if (this.level !== 1) { this.callbacks.onTutorialChange?.(null); return; }
-    this.callbacks.onTrainingChange?.(this.stage, this.stage === 4 ? this.slowPassed : this.dodges);
+    const progress = this.stage === 1 ? this.applesCollected : this.stage === 4 ? this.slowPassed : this.dodges;
+    this.callbacks.onTrainingChange?.(this.stage, progress);
     this.callbacks.onTutorialChange?.(this.status === 'intro' || (this.status === 'paused' && this.statusBeforePause === 'intro') ? this.stage : null);
   }
 

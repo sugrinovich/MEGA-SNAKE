@@ -349,6 +349,19 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {loadProfile}=await import(moduleUrl(resolve('src/game/profile.ts')));
   const {scene}=game();
   const menu=createMenu(scene);
+  assert.equal(elements.get('quick-training').hidden,false);
+  elements.get('quick-training').click();
+  assert.equal(elements.get('quick-training').hidden,true);
+  scene.create();
+  assert.equal(scene.stage,1);
+  assert.equal(scene.status,'intro');
+  menu.setTraining(1,0);
+  assert.equal(elements.get('training-goal').textContent,'Яблоки 0 / 5');
+  menu.setTraining(1,4);
+  menu.setCharge(0);
+  assert.equal(elements.get('training-goal').textContent,'Яблоки 4 / 5');
+  menu.setTraining(2,0);
+  assert.equal(elements.get('training-goal').textContent,'Победи жука');
   assert.equal(elements.get('inventory-apples').textContent,'0');
   elements.get('new-game').click();
   elements.get('classic-game').click();
@@ -1224,4 +1237,28 @@ test('classic slow affects meteor timing and restart keeps all switches', () => 
   assert.deepEqual(scene.getClassicOptions(),options);
   assert.equal(scene.shower,undefined);
   assert.ok(scene.reverseSteps >= 30);
+});
+
+test('first lesson reports apples on pickup and reload and completes at five',()=>{
+  storage.clear();
+  const progress=[];
+  const {scene}=game();
+  scene.callbacks.onTrainingChange=(stage,count)=>progress.push([stage,count]);
+  scene.create();
+  scene.runAvailable=true;
+  scene.dismissTutorial();
+  for(let x=10;x<=11;x++) {
+    scene.apple={x,y:8};
+    scene.step();
+  }
+  scene.pauseRun();
+  const restored=game().scene;
+  restored.callbacks.onTrainingChange=scene.callbacks.onTrainingChange;
+  restored.resumeRun();
+  for(let x=12;x<=14;x++) {
+    restored.apple={x,y:8};
+    restored.step();
+  }
+  assert.deepEqual(progress,[[1,0],[1,1],[1,2],[1,2],[1,3],[1,4],[1,5]]);
+  assert.equal(restored.checkpoint,2);
 });
