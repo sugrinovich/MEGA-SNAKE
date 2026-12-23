@@ -2,10 +2,11 @@
 
 ```mermaid
 flowchart LR
-  Input[Клавиатура и кнопки] --> Menu[UI: menu / inventory / levelMap]
+  Input[Клавиатура, свайпы и кнопки] --> Menu[UI: menu / inventory / levelMap]
   Input --> Scene[GameScene]
   Menu --> Scene
   Scene --> Rules[TrainingMob / BattleLevel / TrainingTrap / TimeSlow]
+  Scene --> Hazards[meteors / classicLayout / classicTrapPhases]
   Scene --> Settings[src/settings: баланс и уровни]
   Scene --> Saves[savedRun / trainingProgress]
   Menu --> Profile[profile / classicOptions]
@@ -15,6 +16,13 @@ flowchart LR
 ```
 
 `GameScene` владеет текущим режимом, уровнем, этапом, змейкой, яблоками, паузой и игровыми часами. Объекты жуков, ловушек и способности создаются сценой и очищаются при её перезапуске. `menu.ts` владеет видимым экраном и показывает состояние сцены через обратные вызовы. Сохранение кампании находится в `savedRun.ts`, покупки и баланс — в `profile.ts`, настройки обычного режима — в `classicOptions.ts`. Параметры баланса находятся в `src/settings/`.
+
+## Где искать реализацию
+
+- [Меню](./src/ui/menu.ts) принимает свайпы, обновляет цель, показывает результат и запрашивает паузу при скрытии вкладки. [Сцена](./src/game/GameScene.ts) обрабатывает клавиатуру, проверяет повороты и управляет реверсом.
+- [Метеориты](./src/game/meteors.ts) и [параметры волн и реверса](./src/settings/meteors.ts) используются в кампании и обычном режиме.
+- [Интеграция Метрики](./src/ui/metrika.ts) получает события из сцены и меню. [Карта событий](./ANALYTICS_PLAN.md#карта-событий) описывает условия отправки.
+- [Регрессионные тесты](./tests/training.mjs) проверяют правила и интерфейс с заменой Phaser и DOM. [Браузерные прогоны](./PERFORMANCE_NOTES.md) описаны отдельно.
 
 ## Три ответа к практике 2
 
