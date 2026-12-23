@@ -185,7 +185,7 @@ export class GameScene extends Phaser.Scene {
     this.trapTime = 0;
     this.classicPhaseDirty = true;
     const { columns, rows, startingLength } = SNAKE_SETTINGS;
-    const startX = Math.floor(columns / 3);
+    const startX = Math.floor(columns / 3) + (this.stage === 4 ? TRAINING_SETTINGS.slowStartOffsetX : 0);
     const startY = Math.floor(rows / 2);
 
     const checkpointScore = this.stage === 1 ? 0 : this.stage === 2 ? TRAINING_SETTINGS.firstStageApples : SNAKE_SETTINGS.applesToCharge;

@@ -9,6 +9,7 @@ export const TRAINING_SETTINGS = {
   firstStageApples: 5,
   dodgesToWin: 3,
   finishSurvivalMs: 3500,
+  slowStartOffsetX: -2,
   slowTraps: [{ x: 12, y: 7 }, { x: 15, y: 9 }, { x: 18, y: 7 }],
   // Weave below, between and above the traps, then leave below the final trap.
   slowPassage: [{ x: 11, y: 9 }, { x: 13, y: 8 }, { x: 15, y: 7 }, { x: 17, y: 8 }, { x: 19, y: 9 }],

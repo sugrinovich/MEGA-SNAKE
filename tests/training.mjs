@@ -703,12 +703,14 @@ test('battle apples stay apples and spawn outside all trap zones; routes avoid z
 test('fourth lesson requires slow time and preserves the final survival delay',()=>{
   storage.clear();storage.set('mega-snake-training-checkpoint-v1','4');
   const {scene,results}=game();scene.runAvailable=true;scene.dismissTutorial();
-  // Approach the first checkpoint before spending the eight-second ability.
-  for(const code of ['ArrowDown','ArrowRight']) {
+  assert.deepEqual(scene.snake[0],{x:7,y:8});
+  // Use the two extra steps before approaching the first checkpoint.
+  for(const code of ['ArrowRight','ArrowRight','ArrowDown','ArrowRight']) {
     scene.onKeyDown({code,repeat:false,preventDefault(){}});
     for(let i=0;i<21;i++)scene.update(0,10);
   }
-  scene.activateSlow();
+  assert.deepEqual(scene.snake[0],{x:10,y:9});
+  scene.onKeyDown({code:'Space',repeat:false,preventDefault(){}});
   for(const [x,y] of [[11,9],[13,9],[13,8],[14,8],[14,7],[15,7],[16,7],[16,8],[17,8],[17,9],[19,9]]) {
     const head=scene.snake[0];
     const code=x>head.x?'ArrowRight':x<head.x?'ArrowLeft':y>head.y?'ArrowDown':'ArrowUp';
