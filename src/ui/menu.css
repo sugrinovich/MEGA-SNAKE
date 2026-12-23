@@ -88,14 +88,29 @@ button { font: inherit; }
   margin: 0 auto;
 }
 .brand-block { text-align: center; }
-.first-goal {
-  max-width: 38ch;
+.game-intro {
+  max-width: 46ch;
+  text-wrap: balance;
   margin: 20px auto 0;
   color: #fff5d8;
   font-size: clamp(15px, 1.6vw, 20px);
   font-weight: 700;
   line-height: 1.4;
   text-shadow: 0 2px 3px #492004, 0 0 8px #492004;
+}
+.game-intro p { margin: 0; }
+.game-intro strong { display: block; margin-top: 6px; color: #ffe078; }
+.game-intro span { display: block; margin-top: 14px; font-size: 14px; }
+.game-intro kbd {
+  display: inline-block;
+  margin-inline: 3px;
+  padding: 2px 8px;
+  border: 1px solid #ffdf86;
+  border-radius: 7px;
+  background: #542910;
+  box-shadow: 0 2px 0 #351904;
+  font: inherit;
+  letter-spacing: .06em;
 }
 .brand-snake { width: clamp(90px, 11vw, 155px); height: auto; filter: drop-shadow(0 12px 10px #4f270e); }
 .brand-block h1 {

@@ -57,8 +57,6 @@ export function createMenu(scene: GameScene): MenuController {
     result: element<HTMLElement>('result-menu'),
   };
   const quickTraining = element<HTMLButtonElement>('quick-training');
-  element<HTMLElement>('first-goal').textContent =
-    `Первая цель — собрать ${TRAINING_SETTINGS.firstStageApples} яблок. Управляй стрелками или WASD. Обходи стены и свой хвост.`;
   const continueButton = element<HTMLButtonElement>('continue-game');
   const classicBeetles = element<HTMLInputElement>('classic-beetles');
   const classicTraps = element<HTMLInputElement>('classic-traps');
