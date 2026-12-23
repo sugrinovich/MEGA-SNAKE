@@ -4,6 +4,7 @@ export const SNAKE_SETTINGS = {
   sidePadding: 32,
   topPadding: 112,
   bottomPadding: 24,
+  swipeThresholdPx: 16,
   stepMs: 210,
   renderFps: 60,
   bodyWidth: 0.78,

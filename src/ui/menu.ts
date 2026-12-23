@@ -109,10 +109,10 @@ export function createMenu(scene: GameScene): MenuController {
   let tutorialStage: TrainingStage | null = null;
   let currentLevel: LevelId = 1;
   const lessons = {
-    1: [`Собери ${TRAINING_SETTINGS.firstStageApples} яблок`, 'Управляй змейкой стрелками или клавишами WASD. Каждое яблоко удлиняет змейку. Избегай стен и собственного тела. Длина ограничена 18 сегментами; затем яблоки продолжают давать счёт и заряд.'],
-    2: ['Заряди голову', 'Длина сохранена! Собери ещё пять яблок — шкала заполнится и голова засияет. После этого атакуй жука головой. До полного заряда жук опасен.'],
+    1: [`Собери ${TRAINING_SETTINGS.firstStageApples} яблок`, 'Поворачивай стрелками, клавишами WASD или свайпом по полю. Собирай яблоки и избегай стен и собственного хвоста.'],
+    2: ['Заряди голову', `Собери ещё ${SNAKE_SETTINGS.applesToCharge - TRAINING_SETTINGS.firstStageApples} яблок. Когда шкала заполнится и голова засияет, атакуй жука. До полного заряда он опасен.`],
     3: ['Зоны ловушек', 'Сначала ловушки выключены, затем включаются после предупреждения. Их зона — клетка ловушки и четыре соседние клетки, диагонали безопасны. Зелёная зона безопасна, жёлтая предупреждает, красная атакует. Обойди ловушки и пройди три светящиеся отметки по порядку: они находятся вне опасных зон. После последней продержись ещё 3,5 секунды. Опасность проверяется по голове.'],
-    4: ['Замедли время', 'Подойди к первой отметке и нажми пробел: на 8 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Здесь ловушки постоянно активны: обходи красные зоны, замедление их не отключает. После ошибки способность снова готова.'],
+    4: ['Замедли время', 'У первой отметки нажми пробел или кнопку с песочными часами. На 8 секунд движение, жуки и циклы ловушек замедлятся. Пройди отметки в узких проходах между ловушками и на выходе, пока действует способность. Здесь ловушки постоянно активны: обходи красные зоны, замедление их не отключает. После ошибки способность снова готова.'],
   } as const;
   const chargeHead = element<HTMLImageElement>('charge-head');
   chargeHead.src = chargeAbilityUrl;
@@ -162,7 +162,37 @@ export function createMenu(scene: GameScene): MenuController {
 
   const levelMap = createLevelMap(beginLevel, level => profile.levelStars[level - 1]);
 
+  const field = element<HTMLElement>('game');
+  let swipe: PointerEvent | null = null;
+  field.addEventListener('pointerdown', event => {
+    if (screen !== 'game' || tutorialStage !== null || !event.isPrimary || event.button !== 0) return;
+    swipe = event;
+    field.setPointerCapture(event.pointerId);
+  });
+  function handleSwipe(event: PointerEvent): void {
+    if (swipe?.pointerId !== event.pointerId) return;
+    const dx = event.clientX - swipe.clientX;
+    const dy = event.clientY - swipe.clientY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SNAKE_SETTINGS.swipeThresholdPx) return;
+    swipe = null;
+    const code = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft')
+      : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
+    if (!scene.startCheckpoint(code)) scene.turn(code);
+  }
+  field.addEventListener('pointermove', handleSwipe);
+  function clearSwipe(event: PointerEvent): void {
+    if (swipe?.pointerId === event.pointerId) swipe = null;
+  }
+  field.addEventListener('pointerup', event => {
+    handleSwipe(event);
+    clearSwipe(event);
+  });
+  field.addEventListener('pointercancel', clearSwipe);
+  field.addEventListener('lostpointercapture', clearSwipe);
+
   function render(): void {
+    if (screen !== 'game' || tutorialStage !== null) swipe = null;
     const virtualScreen = screen === 'game' || screen === 'pause' || screen === 'result'
       ? `${scene.getMode()}/${screen}${scene.getMode() === 'campaign' ? `/level-${scene.getLevel()}` : ''}` : screen;
     if (virtualScreen !== trackedScreen) { trackScreen(virtualScreen); trackedScreen = virtualScreen; }
@@ -182,6 +212,7 @@ export function createMenu(scene: GameScene): MenuController {
     screens.result.hidden = screen !== 'result';
     inventory.render();
     const continuing = canContinue();
+    element<HTMLElement>('main-caption').textContent = continuing ? 'АРКАДНАЯ ИГРА' : `ПЕРВАЯ ЦЕЛЬ — СОБЕРИ ${TRAINING_SETTINGS.firstStageApples} ЯБЛОК`;
     quickTraining.hidden = continuing;
     continueButton.hidden = !continuing;
     continueButton.disabled = !continuing;
@@ -304,16 +335,16 @@ export function createMenu(scene: GameScene): MenuController {
   element<HTMLButtonElement>('tutorial-start').addEventListener('click', () => scene.dismissTutorial());
   window.addEventListener('keydown', (event) => {
     if (screen !== 'game') return;
-    if (tutorialStage === null) {
-      if (!event.repeat && scene.startCheckpoint()) { event.preventDefault(); event.stopImmediatePropagation(); }
-      return;
-    }
+    if (tutorialStage === null) return;
     if (event.code !== 'Tab' && event.code !== 'Enter' && event.code !== 'Space') event.preventDefault();
     event.stopImmediatePropagation();
     // Only the visible button confirms a lesson. Allow its keyboard activation.
   }, true);
   gridInput.addEventListener('change', () => scene.setGridVisible(gridInput.checked));
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && screen === 'game' && tutorialStage === null) pause();
+  });
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyP') {
       if (event.repeat) return;
@@ -369,7 +400,9 @@ export function createMenu(scene: GameScene): MenuController {
     setTutorial: (stage) => {
       tutorialStage = stage;
       if (stage !== null) {
-        element<HTMLElement>('tutorial-step').textContent = `ОБУЧЕНИЕ · ЭТАП ${stage} ИЗ 4`;
+        element<HTMLElement>('tutorial-step').textContent = stage === 2
+          ? `ЯБЛОКИ ${TRAINING_SETTINGS.firstStageApples} / ${TRAINING_SETTINGS.firstStageApples} · ЭТАП 2 ИЗ 4`
+          : `ОБУЧЕНИЕ · ЭТАП ${stage} ИЗ 4`;
         element<HTMLElement>('tutorial-title').textContent = lessons[stage][0];
         element<HTMLElement>('tutorial-description').textContent = lessons[stage][1];
       }
@@ -401,7 +434,18 @@ export function createMenu(scene: GameScene): MenuController {
     },
     setReady: (ready) => {
       readyHint.hidden = !ready;
-      readyHint.textContent = scene.getMode() === 'classic' ? 'На поле одновременно до 10 яблок. Избегай опасностей; заряд побеждает жуков, пробел замедляет время, если способности включены. Нажми любую клавишу для старта.' : currentLevel === 5 ? `Собери ${METEORS.appleGoal} яблок и уворачивайся от метеоритов всей змейкой. Хвост светится голубым? Скоро он станет головой! Пробел замедляет время. Нажми любую клавишу для старта.` : currentLevel === 4 ? `Собери ${METEORS.appleGoal} яблок. До удара убери с жёлтых меток всю змейку, включая хвост. Горящие кратеры опасны! Пробел замедляет время. Нажми любую клавишу для старта.` : currentLevel === 3 ? 'Собери 25 яблок. Некоторые появляются у края выключенной ловушки: забери и выйди до предупреждения. Красная зона атакует. Пробел — замедление. Нажми любую клавишу для старта.' : currentLevel === 2 ? 'Победи 4 жуков двумя волнами. 10 яблок заряжают голову. Пробел — замедление. Нажми любую клавишу для старта.' : 'Нажми любую клавишу, чтобы повторить этап';
+      if (!ready) return;
+      const hints = {
+        1: 'Попробуй ещё раз.',
+        2: `Победи ${BATTLE.routes.length} жуков. Для каждой атаки собери ${SNAKE_SETTINGS.applesToCharge} яблок.`,
+        3: `Собери ${GAUNTLET.appleGoal} яблок. Успей покинуть зону ловушки до красной вспышки.`,
+        4: `Собери ${METEORS.appleGoal} яблок. Уведи всю змейку с золотых меток и обходи горячие кратеры.`,
+        5: `Собери ${METEORS.appleGoal} яблок. Береги всю змейку от метеоритов. Голубой хвост скоро станет головой!`,
+      };
+      const classic = scene.getMode() === 'classic';
+      const goal = classic ? `Собирай яблоки. На поле их до ${CLASSIC.appleCount}.` : hints[currentLevel];
+      const slow = classic ? scene.getClassicOptions().slow : currentLevel !== 1 || !slowButton.hidden;
+      readyHint.textContent = [goal, slow ? 'Замедление — пробел или часы.' : '', 'Для старта нажми стрелку или проведи по полю.'].filter(Boolean).join(' ');
     },
     showResult: ({ won, reason, apples, level = 1, reward = LEVEL_MAP.completionReward, mode = 'campaign' }) => {
       if (mode === 'classic') {

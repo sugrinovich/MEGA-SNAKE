@@ -85,6 +85,38 @@ test('analytics keeps one run id from start through result and changes it on res
   assert.notEqual(starts[0][3].run_id,starts[1][3].run_id);
 });
 
+test('a throwing analytics client cannot interrupt startup or navigation',async()=>{
+  const {initMetrika,trackScreen,trackEvent}=await import(moduleUrl(resolve('src/ui/metrika.ts')));
+  const originalWindow=globalThis.window;
+  const warn=console.warn;
+  const errors=[];
+  try {
+    globalThis.window={location:{origin:'https://example.org',pathname:'/'},ym(){throw new Error('blocked');}};
+    console.warn=(_,error)=>errors.push(error.message);
+    initMetrika();
+    trackScreen('main');
+    trackEvent('game_start');
+    assert.deepEqual(errors,['blocked','blocked','blocked']);
+  } finally {
+    globalThis.window=originalWindow;
+    console.warn=warn;
+  }
+});
+
+test('first direction steers on restart and navigation keys do not launch a run',()=>{
+  storage.clear();
+  const {scene}=game();
+  scene.startClassic();scene.create();
+  for(const code of ['KeyP','Escape','Tab']){
+    scene.onKeyDown({code,preventDefault(){}});
+    assert.equal(scene.status,'ready');
+  }
+  const {x,y}=scene.snake[0];
+  scene.onKeyDown({code:'ArrowUp',preventDefault(){}});
+  scene.step();
+  assert.deepEqual(scene.snake[0],{x,y:y-1});
+});
+
 test('classic mode grows past campaign limit without hazards or campaign rewards',()=>{
   storage.clear();
   const {scene,results}=game();
@@ -331,6 +363,7 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
     classes=new Set();
     classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};
     addEventListener(name,handler){this.handlers[name]=handler;}
+    setPointerCapture(id){this.pointer=id;}
     setAttribute(){}
     replaceChildren(){this.children=[];}
     append(...nodes){this.children.push(...nodes);}
@@ -342,7 +375,7 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const elements=new Map([...readFileSync('index.html','utf8').matchAll(/id="([^"]+)"/g)]
     .map(match=>[match[1],new Element()]));
   globalThis.HTMLElement=Element;
-  globalThis.document={getElementById:id=>elements.get(id),createElement:()=>new Element(),activeElement:null};
+  globalThis.document=Object.assign(new Element(),{getElementById:id=>elements.get(id),createElement:()=>new Element(),activeElement:null,hidden:false});
   const keyHandlers=[];
   globalThis.window={addEventListener(name,fn,capture){if(name==='keydown')keyHandlers.push({fn,capture});},matchMedia:()=>({matches:false})};
   const {createMenu}=await import(moduleUrl(resolve('src/ui/menu.ts')));
@@ -350,7 +383,9 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   const {scene}=game();
   const menu=createMenu(scene);
   assert.equal(elements.get('quick-training').hidden,false);
+  assert.match(elements.get('main-caption').textContent,/5 ЯБЛОК/);
   elements.get('quick-training').click();
+  assert.equal(elements.get('main-caption').textContent,'АРКАДНАЯ ИГРА');
   assert.equal(elements.get('quick-training').hidden,true);
   scene.create();
   assert.equal(scene.stage,1);
@@ -393,6 +428,8 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   }
   elements.get('result-restart').click();
   scene.create();
+  menu.setTutorial(2);
+  assert.match(elements.get('tutorial-step').textContent,/5 \/ 5/);
   menu.setTutorial(1);
   assert.equal(elements.get('tutorial-overlay').hidden,false);
   const capture=keyHandlers.find(handler=>handler.capture).fn;
@@ -405,6 +442,28 @@ test('victory opens result with 3 staggered stars; map requires click; reward is
   menu.setTraining(1,0);assert.equal(elements.get('charge-panel').hidden,true);
   menu.setTraining(2,0);assert.equal(elements.get('charge-panel').hidden,false);
   menu.setTutorial(null);assert.equal(elements.get('tutorial-overlay').hidden,true);
+  const field=elements.get('game');
+  const pointer={pointerId:3,button:0,isPrimary:true,clientX:50,clientY:50};
+  field.handlers.pointerdown(pointer);
+  assert.equal(field.pointer,3);
+  field.handlers.pointermove({...pointer,clientY:45});
+  field.handlers.pointercancel(pointer);
+  field.handlers.pointerup({...pointer,clientY:10});
+  assert.equal(scene.turnQueue.length,0);
+  field.handlers.pointerdown(pointer);
+  field.handlers.pointermove({...pointer,clientY:10});
+  field.handlers.pointerup({...pointer,clientX:10});
+  assert.deepEqual(scene.turnQueue,[{x:0,y:-1}]);
+  field.handlers.pointerdown(pointer);
+  field.handlers.pointerup({...pointer,clientX:10});
+  assert.deepEqual(scene.turnQueue.at(-1),{x:-1,y:0});
+  document.hidden=true;
+  document.handlers.visibilitychange();
+  document.hidden=false;
+  document.handlers.visibilitychange();
+  assert.equal(elements.get('pause-menu').hidden,false);
+  elements.get('pause-resume').click();
+  assert.equal(elements.get('pause-menu').hidden,true);
   const cells=elements.get('charge-segments').children;
   assert.equal(cells.length,10);
   menu.setCharge(7);

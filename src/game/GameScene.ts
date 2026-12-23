@@ -383,16 +383,22 @@ export class GameScene extends Phaser.Scene {
 
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.callbacks.isGameActive()) return;
-    if (!event.repeat && this.startCheckpoint()) { event.preventDefault(); return; }
+    if (['KeyP', 'Escape', 'Tab'].includes(event.code) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!event.repeat && this.startCheckpoint(event.code)) { event.preventDefault(); return; }
     if (event.code === 'Space') {
       event.preventDefault();
       if (!event.repeat) this.activateSlow();
       return;
     }
-    const next = DIRECTIONS[event.code];
-    if (!next) return;
-    event.preventDefault();
-    if (this.status !== 'playing') return;
+    if (DIRECTIONS[event.code]) {
+      event.preventDefault();
+      this.turn(event.code);
+    }
+  }
+
+  turn(code: string): void {
+    const next = DIRECTIONS[code];
+    if (!next || this.status !== 'playing' || !this.callbacks.isGameActive()) return;
 
     const lastDirection = this.turnQueue.at(-1) ?? this.direction;
     if (this.turnQueue.length === 2 || sameCell(next, lastDirection)) return;
@@ -582,13 +588,14 @@ export class GameScene extends Phaser.Scene {
     this.runStarted = false;
   }
 
-  startCheckpoint(): boolean {
+  startCheckpoint(code?: string): boolean {
     if (this.status !== 'ready') return false;
     this.status = 'playing';
     this.trackStart();
     this.timeSinceStep = 0;
     this.spawnApple();
     this.callbacks.onReadyChange(false);
+    if (code) this.turn(code);
     this.persistRun();
     return true;
   }
