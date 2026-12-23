@@ -3,7 +3,7 @@ import { EFFECT } from './effects';
 import meteorUrl from './meteor.png';
 import Phaser from 'phaser';
 import { METEORS } from '../settings/meteors';
-import { cycleMs, drawShower, meteorHit, startShower, type Shower } from './meteors';
+import { cycleMs, drawShower, impactEnd, meteorHit, startShower, type Shower } from './meteors';
 import { GAUNTLET } from '../settings/gauntlet';
 import { CLASSIC, type ClassicOptions } from '../settings/classic';
 import { generateClassicLayout, type ClassicLayout } from './classicLayout';
@@ -152,7 +152,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('effects')) {
       this.load.spritesheet('effects', effectsUrl, { frameWidth: EFFECT.size, frameHeight: EFFECT.size });
     }
-    if (this.level >= 4 && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
+    if (this.meteorsEnabled && !this.textures.exists('meteor')) this.load.image('meteor', meteorUrl);
     if (!this.textures.exists('jungle')) this.load.image('jungle', jungleUrl);
     if (!this.textures.exists('arena-frame')) this.load.image('arena-frame', arenaUrl);
     if (!this.textures.exists('snake-head')) this.load.image('snake-head', snakeHeadUrl);
@@ -205,7 +205,7 @@ export class GameScene extends Phaser.Scene {
     this.timeSinceStep = 0;
 
     this.shower = this.savedRun?.shower;
-    this.reverseSteps = this.level === 5 ? this.savedRun?.reverseSteps ?? this.nextReverseSteps() : 0;
+    this.reverseSteps = this.reverseEnabled ? this.savedRun?.reverseSteps ?? this.nextReverseSteps() : 0;
     const savedMob = this.savedRun?.mob;
     const savedBattle = this.savedRun?.battle;
     if (this.savedRun && this.mode === 'campaign') {
@@ -246,7 +246,7 @@ export class GameScene extends Phaser.Scene {
     this.classicAppleSprites = this.mode === 'classic'
       ? Array.from({ length: CLASSIC.appleCount - 1 }, () => this.add.image(0, 0, 'apple').setDepth(3).setVisible(false)) : [];
     this.headSprite = this.add.image(0, 0, 'snake-head').setDepth(4);
-    this.meteorSprites = this.level >= 4
+    this.meteorSprites = this.meteorsEnabled
       ? Array.from({ length: METEORS.count }, () => ({
           rock: this.add.image(0, 0, 'meteor').setDepth(1).setVisible(false),
           mark: this.add.image(0, 0, 'effects', EFFECT.target).setDepth(.5).setVisible(false),
@@ -257,6 +257,8 @@ export class GameScene extends Phaser.Scene {
     this.battle = this.mode === 'classic' && this.classicOptions.beetles > 0
       ? new BattleLevel(this, undefined, this.classicLayout.routes, false)
       : this.mode === 'campaign' && this.level === 2 ? new BattleLevel(this,savedBattle) : null;
+    // Old saves may contain a target on an apple. Restart that wave with a full warning.
+    if (this.apple && this.reservedForMeteor(this.apple)) this.shower = undefined;
     this.courseTraps = this.trapCells.map(() => new TrainingTrap(this));
     if (this.apple && ((this.level !== 3 && this.trapCells.some(trap => inTrapRange(this.apple!,trap)))
       || (this.level === 2 && BATTLE.routes.some(route=>route.some(cell=>sameCell(cell,this.apple!)))))) {
@@ -319,14 +321,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.level >= 4) {
+    if (this.meteorsEnabled) {
       if (this.shower) {
         const falling = this.shower.elapsed < METEORS.warningMs;
         this.shower.elapsed += delta;
         if (falling && this.shower.elapsed >= METEORS.warningMs) playSound('impact');
       }
       if (!this.shower || this.shower.elapsed >= cycleMs) {
-        this.shower = startShower(this.snake);
+        this.shower = startShower(this.snake, this.apples);
         playSound('meteor');
       }
       if (meteorHit(this.shower, this.snake)) {
@@ -404,9 +406,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private step(): void {
-    if (this.level === 5 && --this.reverseSteps === 0) {
+    if (this.reverseEnabled && --this.reverseSteps === 0) {
       // Swap ends at a cell boundary. Leave one beat to steer away from a wall.
       this.snake.reverse();
+      this.classicPhaseDirty = true;
       const [head, neck] = this.snake;
       this.direction = { x: head.x - neck.x, y: head.y - neck.y };
       this.previousSnake = this.snake.slice();
@@ -614,6 +617,22 @@ export class GameScene extends Phaser.Scene {
       : this.level === 3 ? GAUNTLET.traps : this.level === 2 ? [] : this.stage === 3 ? TRAPS.trainingCells : this.stage === 4 ? TRAINING_SETTINGS.slowTraps : [];
   }
 
+  private get meteorsEnabled(): boolean {
+    return this.mode === 'classic' ? this.classicOptions.meteors : this.level >= 4;
+  }
+
+  private get reverseEnabled(): boolean {
+    return this.mode === 'classic' ? this.classicOptions.reverse : this.level === 5;
+  }
+
+  private get apples(): Cell[] {
+    return this.mode === 'classic' ? this.classicApples : this.apple ? [this.apple] : [];
+  }
+
+  private reservedForMeteor(cell: Cell): boolean {
+    return !!this.shower && this.shower.elapsed < impactEnd && this.shower.targets.some(t => sameCell(t, cell));
+  }
+
   private hasApple(cell: Cell): boolean {
     return this.mode === 'classic' ? this.classicApples.some(apple => sameCell(apple, cell))
       : this.apple !== null && sameCell(this.apple, cell);
@@ -696,7 +715,7 @@ export class GameScene extends Phaser.Scene {
         visited.add(key);
         const distance = (distances.get(`${cell.x},${cell.y}`) ?? 0) + 1;
         distances.set(key,distance);
-        if (!patrolCells.has(key) && !this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
+        if (!this.reservedForMeteor(next) && !patrolCells.has(key) && !this.trapCells.some(trap => inTrapRange(next,trap))) reachable.push(next);
         else if (this.level === 3 && this.safeRiskApple(next,distance,occupied)) risky.push(next);
         if (this.level !== 3 || !this.trapCells.some(trap=>inTrapRange(next,trap)) || this.safeRiskApple(next,distance,occupied)) queue.push(next);
       }
@@ -722,19 +741,22 @@ export class GameScene extends Phaser.Scene {
     const queue = [this.snake[0]];
     visited.add(`${queue[0].x},${queue[0].y}`);
     const candidates: Cell[] = [];
+    let waitingForMeteor = false;
     for (let i = 0; i < queue.length; i++) for (const direction of CARDINAL_DIRECTIONS) {
       const next = { x: queue[i].x + direction.x, y: queue[i].y + direction.y };
       const key = `${next.x},${next.y}`;
       if (!this.isInsideBoard(next) || visited.has(key) || blocked.has(key)) continue;
       visited.add(key);
       queue.push(next);
-      if (!existing.has(key)) candidates.push(next);
+      if (existing.has(key)) continue;
+      if (this.reservedForMeteor(next)) waitingForMeteor = true;
+      else candidates.push(next);
     }
     while (this.classicApples.length < CLASSIC.appleCount && candidates.length > 0) {
       const index = Phaser.Math.Between(0, candidates.length - 1);
       this.classicApples.push(candidates.splice(index, 1)[0]);
     }
-    if (this.classicApples.length === 0) this.finish('won', 'Нет доступных клеток для яблок');
+    if (!waitingForMeteor && this.classicApples.length === 0) this.finish('won', 'Нет доступных клеток для яблок');
   }
 
   private safeRiskApple(cell: Cell, distance: number, occupied: Set<string>): boolean {
@@ -821,7 +843,7 @@ export class GameScene extends Phaser.Scene {
     const recoil = dying ? Math.sin(this.deathTime / 28) * Math.max(0, 1 - deathProgress * 3) * cellSize * 0.08 : 0;
     this.glowGraphics.clear();
     this.chargeGraphics.clear();
-    if (this.level >= 4) {
+    if (this.meteorsEnabled) {
       drawShower(this.chargeGraphics, this.meteorSprites, this.status === 'celebrating' ? undefined : this.shower, this.layout);
     }
     this.battle?.draw(this.glowTime,this.layout);
@@ -908,7 +930,7 @@ export class GameScene extends Phaser.Scene {
     }
     fitRope(this.tailSprite, Math.max(0, tailStart - 2), curve.length, SNAKE_SETTINGS.bodyWidth);
 
-    if (this.level === 5 && this.status === 'playing' && this.reverseSteps <= METEORS.reverseWarningSteps) {
+    if (this.reverseEnabled && this.status === 'playing' && this.reverseSteps <= METEORS.reverseWarningSteps) {
       const tail = positions[positions.length - 1];
       this.drawGlow(tail.x, tail.y, cellSize * 1.6, 0x36eaff, 0);
       const radius = cellSize * (.56 + .09 * Math.sin(this.glowTime / 80));
@@ -940,7 +962,7 @@ export class GameScene extends Phaser.Scene {
     const turn = Math.atan2(Math.sin(targetAngle - previousAngle), Math.cos(targetAngle - previousAngle));
     this.headSprite.setRotation(previousAngle + turn * progress);
 
-    const apples = this.mode === 'classic' ? this.classicApples : this.apple ? [this.apple] : [];
+    const apples = this.apples;
     [this.appleSprite, ...this.classicAppleSprites].forEach((sprite, index) => {
       const apple = apples[index];
       sprite.setVisible(apple !== undefined);
@@ -1013,6 +1035,8 @@ export class GameScene extends Phaser.Scene {
       traps: Math.max(0, Math.min(CLASSIC.maxTraps, Math.trunc(options.traps) || 0)),
       charge: options.charge === true,
       slow: options.slow === true,
+      meteors: options.meteors === true,
+      reverse: options.reverse === true,
     };
     this.mode = 'classic';
     this.level = 1;

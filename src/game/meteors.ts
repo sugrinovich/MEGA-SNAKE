@@ -8,9 +8,10 @@ export type Shower = { elapsed: number; targets: Cell[] };
 export const impactEnd = METEORS.warningMs + METEORS.impactMs;
 export const cycleMs = impactEnd + METEORS.restMs;
 
-export function startShower(snake: readonly Cell[]): Shower {
+export function startShower(snake: readonly Cell[], apples: readonly Cell[] = []): Shower {
   const { columns, rows } = SNAKE_SETTINGS;
   const occupied = new Set(snake.map(cell => cell.y * columns + cell.x));
+  for (const apple of apples) occupied.add(apple.y * columns + apple.x);
   const available = Array.from({ length: columns }, (_, x) => x);
   const targets: Cell[] = [];
   // One flight path per column keeps the falling sprites apart.

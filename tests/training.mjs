@@ -173,10 +173,10 @@ test('classic layouts vary and leave a connected one-cell passage between hazard
 test('classic options persist and invalid stored values fall back to defaults',async()=>{
   storage.clear();
   const {loadClassicOptions,saveClassicOptions}=await import(moduleUrl(resolve('src/game/classicOptions.ts')));
-  const options={beetles:3,traps:6,charge:true,slow:false};
+  const options={beetles:3,traps:6,charge:true,slow:false,meteors:true,reverse:true};
   saveClassicOptions(options);assert.deepEqual(loadClassicOptions(),options);
-  storage.set('mega-snake-classic-options-v1',JSON.stringify({...options,beetles:99,traps:-1}));
-  assert.deepEqual(loadClassicOptions(),{beetles:0,traps:0,charge:true,slow:false});
+  storage.set('mega-snake-classic-options-v1',JSON.stringify({...options,beetles:99,traps:-1,meteors:1,reverse:undefined}));
+  assert.deepEqual(loadClassicOptions(),{beetles:0,traps:0,charge:true,slow:false,meteors:false,reverse:false});
 });
 
 test('classic trap stays off while the tail occupies its zone',async()=>{
@@ -1144,4 +1144,82 @@ test('level five wins on apple twenty and awards campaign reward', () => {
   assert.equal(results[0].won,true);
   assert.equal(results[0].reward,15);
   assert.equal(loadRun(),null);
+});
+
+test('meteor waves never target apples, even when only one row is free', async () => {
+  const {startShower} = await import(moduleUrl(resolve('src/game/meteors.ts')));
+  const apples = Array.from({length:28*15}, (_,i)=>({x:i%28,y:Math.floor(i/28)}));
+  const wave = startShower([], apples);
+  assert.equal(wave.targets.length,18);
+  assert.ok(wave.targets.every(cell=>cell.y===15));
+});
+
+test('apple placement skips warnings and craters in both modes and reuses cooled tiles', () => {
+  for (const classic of [false,true]) {
+    const {scene} = meteorGame();
+    if (classic) {
+      scene.startClassic({meteors:true});
+      scene.create();
+      scene.startCheckpoint();
+    }
+    const target = scene.apples[0];
+    for (const elapsed of [0,1500,1920]) {
+      scene.shower = {elapsed,targets:[target]};
+      scene.apple = null;
+      scene.classicApples = [];
+      scene.spawnApple();
+      assert.equal(scene.hasApple(target),elapsed===1920);
+      assert.equal(scene.apples.length,classic ? 10 : 1);
+    }
+  }
+});
+
+test('classic meteor and reverse switches are independent and reset between games', () => {
+  const {scene} = meteorGame();
+  for (const meteors of [true,false]) for (const reverse of [true,false]) {
+    scene.startClassic({meteors,reverse});
+    scene.create();
+    scene.startCheckpoint();
+    scene.update(0,10);
+    assert.equal(!!scene.shower,meteors);
+    assert.equal(scene.reverseSteps > 0,reverse);
+    assert.equal(scene.meteorSprites.length,meteors ? 18 : 0);
+    assert.equal(scene.apples.length,10);
+    assert.ok(!scene.shower?.targets.some(t=>scene.hasApple(t)));
+    if (reverse) scene.reverseSteps = 1;
+    scene.step();
+    assert.equal(scene.direction.x,reverse ? -1 : 1);
+  }
+});
+
+test('a previous save with a meteor above an apple restarts only the wave', () => {
+  const {scene} = meteorGame();
+  scene.update(0,10);
+  scene.shower.targets[0] = scene.apple;
+  scene.persistRun();
+  const restored = game().scene;
+  assert.deepEqual(restored.apple,scene.apple);
+  restored.resumeRun();
+  restored.update(0,10);
+  assert.equal(restored.shower.elapsed,0);
+  assert.ok(!restored.shower.targets.some(t=>restored.hasApple(t)));
+});
+
+test('classic slow affects meteor timing and restart keeps all switches', () => {
+  storage.clear();
+  const {scene} = game();
+  const options = {beetles:2,traps:3,charge:true,slow:true,meteors:true,reverse:true};
+  scene.startClassic(options);
+  scene.create();
+  scene.startCheckpoint();
+  scene.activateSlow();
+  scene.update(0,10);
+  scene.update(0,100);
+  assert.ok(scene.shower.elapsed > 0 && scene.shower.elapsed < 100);
+  assert.ok(scene.apples.every(apple=>!scene.reservedForMeteor(apple)));
+  scene.restartRun();
+  scene.create();
+  assert.deepEqual(scene.getClassicOptions(),options);
+  assert.equal(scene.shower,undefined);
+  assert.ok(scene.reverseSteps >= 30);
 });

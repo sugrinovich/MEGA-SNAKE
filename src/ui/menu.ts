@@ -61,11 +61,15 @@ export function createMenu(scene: GameScene): MenuController {
   const classicTraps = element<HTMLInputElement>('classic-traps');
   const classicCharge = element<HTMLInputElement>('classic-charge');
   const classicSlow = element<HTMLInputElement>('classic-slow');
+  const classicMeteors = element<HTMLInputElement>('classic-meteors');
+  const classicReverse = element<HTMLInputElement>('classic-reverse');
   const savedClassic = loadClassicOptions();
   classicBeetles.value = String(savedClassic.beetles);
   classicTraps.value = String(savedClassic.traps);
   classicCharge.checked = savedClassic.charge;
   classicSlow.checked = savedClassic.slow;
+  classicMeteors.checked = savedClassic.meteors;
+  classicReverse.checked = savedClassic.reverse;
   classicBeetles.max = String(CLASSIC.maxBeetles);
   classicTraps.max = String(CLASSIC.maxTraps);
   const showClassicCounts = () => {
@@ -75,12 +79,14 @@ export function createMenu(scene: GameScene): MenuController {
   const selectedClassicOptions = (): ClassicOptions => ({
     beetles: Number(classicBeetles.value), traps: Number(classicTraps.value),
     charge: classicCharge.checked, slow: classicSlow.checked,
+    meteors: classicMeteors.checked, reverse: classicReverse.checked,
   });
   const saveSelection = () => { showClassicCounts(); saveClassicOptions(selectedClassicOptions()); };
   classicBeetles.addEventListener('input', saveSelection);
   classicTraps.addEventListener('input', saveSelection);
-  classicCharge.addEventListener('change', saveSelection);
-  classicSlow.addEventListener('change', saveSelection);
+  for (const toggle of [classicCharge, classicSlow, classicMeteors, classicReverse]) {
+    toggle.addEventListener('change', saveSelection);
+  }
   showClassicCounts();
   const lobbyTitle = element<HTMLElement>('lobby-title');
   const gridInput = element<HTMLInputElement>('show-grid');

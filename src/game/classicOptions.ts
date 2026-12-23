@@ -12,6 +12,8 @@ export function loadClassicOptions(): ClassicOptions {
       traps: Number.isInteger(options.traps) && options.traps! >= 0 && options.traps! <= CLASSIC.maxTraps ? options.traps! : CLASSIC.defaults.traps,
       charge: options.charge === true,
       slow: options.slow === true,
+      meteors: options.meteors === true,
+      reverse: options.reverse === true,
     };
   } catch { return { ...CLASSIC.defaults }; }
 }
